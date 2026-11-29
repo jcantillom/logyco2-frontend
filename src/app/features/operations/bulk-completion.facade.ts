@@ -8,7 +8,8 @@ import { ContextResetRegistry } from '../../core/org/context-reset';
 import { OrganizationContext } from '../../core/org/organization-context';
 import { BulkApplyResult, BulkEfficiencyItem, BulkPreview, BulkScope, CappedCount, CompletionPlate } from '../../domain/models/operations';
 import { OperationsRepository } from '../../domain/repositories/operations.repositories';
-import { OperationsFacade, SEARCH_DEBOUNCE_MS } from './operations.facade';
+import { OperationsFacade } from './operations.facade';
+import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/timing';
 import { countText } from './operations.view';
 
 export type BulkStep = 'values' | 'review' | 'result';

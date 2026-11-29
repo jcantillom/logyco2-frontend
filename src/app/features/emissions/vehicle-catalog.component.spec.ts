@@ -7,22 +7,37 @@ import { FreightVehicleDto } from '../../infrastructure/dto/emissions.dto';
 import { EmissionsFacade } from './emissions.facade';
 import { API, VEHICLES, catalogDto, vehicleDto } from './emissions.fixtures';
 import { VehicleCatalogComponent } from './vehicle-catalog.component';
+import { DEFAULT_VEHICLE_ROWS, MAX_VEHICLE_ROWS, MIN_VEHICLE_ROWS, VEHICLE_FOOT_PX, VEHICLE_HEAD_PX, VEHICLE_ROW_PX, vehicleRowsFor } from './vehicle-table.fit';
 
 describe('VehicleCatalogComponent', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<VehicleCatalogComponent>;
   const el = (): HTMLElement => fixture.nativeElement;
   const q = <T extends Element = HTMLElement>(selector: string): T => el().querySelector<T>(selector)!;
-  const featuredCodes = (): string[] => Array.from(el().querySelectorAll('[data-testid="vehicle-card"] [data-testid="vehicle-code"]')).map((n) => n.textContent!.trim());
   const tableCodes = (): string[] => Array.from(el().querySelectorAll('[data-testid="table-open"]')).map((n) => n.textContent!.trim());
   const click = (selector: string): void => { q(selector).click(); fixture.detectChanges(); };
-  const cardFor = (code: string): HTMLElement => Array.from(el().querySelectorAll<HTMLElement>('[data-testid="vehicle-card"]')).find((c) => c.querySelector('[data-testid="vehicle-code"]')!.textContent!.trim() === code)!;
+  const rowFor = (code: string): HTMLElement => Array.from(el().querySelectorAll<HTMLElement>('[data-testid="table-row"]')).find((r) => r.querySelector('[data-testid="table-open"]')!.textContent!.trim() === code)!;
+  const buttonFor = (code: string): HTMLButtonElement => rowFor(code).querySelector<HTMLButtonElement>('[data-testid="table-open"]')!;
   const closeDialog = async (testId: string): Promise<void> => {
     const closed = new Promise((resolve) => q<HTMLDialogElement>(`[data-testid="${testId}"]`).addEventListener('close', resolve, { once: true }));
-    click(`[data-testid="${testId === 'vehicle-detail' ? 'detail-close' : 'table-close'}"]`);
+    click('[data-testid="detail-close"]');
     await closed;
     fixture.detectChanges();
   };
+
+  let frame: HTMLElement | undefined;
+  /** Pone la tarjeta en un área de contenido alta (como `main` del shell) para que la tabla muestre todas las filas del catálogo de prueba. */
+  async function tall(): Promise<void> {
+    frame = document.createElement('main');
+    frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 988px; height: 1600px; overflow-y: auto; display: flex; flex-direction: column;';
+    document.body.appendChild(frame);
+    frame.appendChild(el());
+    for (let i = 0; i < 3; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      fixture.detectChanges();
+    }
+  }
+  afterEach(() => frame?.remove());
 
   function render(items: FreightVehicleDto[] = VEHICLES): void {
     TestBed.inject(EmissionsFacade).loadVehicles();
@@ -38,48 +53,54 @@ describe('VehicleCatalogComponent', () => {
   });
   afterEach(() => http.verify());
 
-  it('la fila muestra solo los vehículos que el servidor marca como destacados, sin fijar códigos', () => {
+  it('es UNA sola estructura: una tabla con todas las configuraciones, sin tarjetas ni resumen por familia repetidos', async () => {
     render();
+    await tall();
 
-    expect(featuredCodes()).toEqual(['C2', 'C3', 'C4', 'C2S1', 'C3S3']);
+    expect(tableCodes()).toEqual(VEHICLES.map((v) => v.code));
+    expect(el().querySelectorAll('table').length).toBe(1);
+    expect(el().querySelector('[data-testid="vehicle-card"]')).toBeNull();
+    expect(el().querySelector('[data-testid="family-summary"]')).toBeNull();
+    expect(el().querySelector('[data-testid="open-table"]')).toBeNull();
   });
 
-  it('si ninguno viene destacado se muestran los cinco primeros del catálogo, en su orden', () => {
-    render(VEHICLES.map((v) => ({ ...v, featured: undefined })));
+  it('los filtros de familia traen la cantidad de configuraciones de cada una (la suma es el total)', () => {
+    render();
+    const counts = Array.from(el().querySelectorAll('[data-testid^="filter-"]')).map((b) => [b.getAttribute('data-testid'), Number(b.querySelector('b')!.textContent)] as const);
 
-    expect(featuredCodes()).toEqual(VEHICLES.slice(0, 5).map((v) => v.code));
+    expect(counts[0]).toEqual(['filter-ALL', VEHICLES.length]);
+    expect(counts.slice(1).reduce((total, c) => total + c[1], 0)).toBe(VEHICLES.length);
+    expect(counts.map((c) => c[0])).toEqual(['filter-ALL', 'filter-RIGID', 'filter-TRACTOR', 'filter-TRAILER', 'filter-BALANCED_TRAILER']);
   });
 
-  it('cada tarjeta trae código, nombre, ejes y PBV máx. (el mayor de las variantes; «sin dato verificado» si no hay)', () => {
-    render([...VEHICLES.slice(0, 3), vehicleDto({ featured: true, code: 'C3S3', name: 'Tractocamión', family: 'TRACTOR', truck_axles: 3, trailer_axles: 3, trailer_kind: 'S', total_axles: 6, gross_weight_kg: null, verified: false })]);
-    const text = (code: string, id: string): string => cardFor(code).querySelector(`[data-testid="${id}"]`)!.textContent!.trim();
+  it('cada fila trae dibujo, código, nombre, ejes, PBV máx. (el mayor de las variantes; «sin dato verificado» si no hay) y tolerancia', () => {
+    render([...VEHICLES.slice(0, 3), vehicleDto({ code: 'C3S3', name: 'Tractocamión', family: 'TRACTOR', truck_axles: 3, trailer_axles: 3, trailer_kind: 'S', total_axles: 6, gross_weight_kg: null, verified: false })]);
+    const text = (code: string, id: string): string => rowFor(code).querySelector(`[data-testid="${id}"]`)!.textContent!.trim();
 
-    expect(text('C2', 'vehicle-pbv')).toBe('PBV máx: 17.000 kg');
+    expect(text('C2', 'vehicle-pbv')).toBe('17.000 kg');
     expect(text('C2', 'vehicle-axles')).toBe('2 ejes');
-    expect(cardFor('C2').querySelector('h3')!.textContent).toBe('Camión rígido');
-    expect(cardFor('C2').textContent).not.toContain('uno delantero');
-    expect(text('C4', 'vehicle-pbv')).toBe('PBV máx: 36.000 kg');
+    expect(rowFor('C2').textContent).toContain('uno delantero y uno trasero');
+    expect(rowFor('C2').textContent).toContain('500 kg');
+    expect(rowFor('C2').querySelector('svg[role="img"]')).not.toBeNull();
+    expect(text('C4', 'vehicle-pbv')).toBe('36.000 kg');
     expect(text('C3S3', 'vehicle-axles')).toBe('6 ejes (3 + 3)');
-    expect(text('C3S3', 'vehicle-pbv')).toBe('PBV: sin dato verificado');
+    expect(text('C3S3', 'vehicle-pbv')).toBe('Sin dato verificado');
   });
 
-  it('el subtítulo cita el número de la resolución del servidor', () => {
+  it('el subtítulo cuenta las configuraciones y cita el número de la resolución del servidor', () => {
     render();
 
-    expect(el().textContent).toContain('Algunas configuraciones según la Resolución 20223040045295.');
-    expect(el().textContent).toContain('Consulta la tabla completa para ver todas.');
+    expect(el().textContent).toContain(`${VEHICLES.length} configuraciones según la Resolución 20223040045295.`);
   });
 
-  it('elegir una tarjeta la marca (borde verde) y abre el detalle con PBV, tolerancia, dimensiones y la aclaración de carga útil', () => {
+  it('elegir una fila abre el detalle con PBV, tolerancia, dimensiones y la aclaración de carga útil', () => {
     render();
-    const button = cardFor('C2');
+    const button = buttonFor('C2');
     button.focus();
     button.click();
     fixture.detectChanges();
     TestBed.tick();
 
-    expect(button.getAttribute('aria-pressed')).toBe('true');
-    expect(cardFor('C3').getAttribute('aria-pressed')).toBe('false');
     const dialog = q<HTMLDialogElement>('[data-testid="vehicle-detail"]');
     expect(dialog.open).toBeTrue();
     expect(q('[data-testid="detail-pbv"]').textContent).toBe('17.000 kg');
@@ -91,9 +112,9 @@ describe('VehicleCatalogComponent', () => {
     expect(q('[data-testid="detail-citation"]').textContent).toContain('Art. 8');
   });
 
-  it('cerrar el detalle quita el diálogo, desmarca la selección y devuelve el foco a la tarjeta', async () => {
+  it('cerrar el detalle quita el diálogo y devuelve el foco al código de la fila', async () => {
     render();
-    const button = cardFor('C3');
+    const button = buttonFor('C3');
     button.focus();
     button.click();
     fixture.detectChanges();
@@ -101,13 +122,12 @@ describe('VehicleCatalogComponent', () => {
     await closeDialog('vehicle-detail');
 
     expect(el().querySelector('[data-testid="vehicle-detail"]')).toBeNull();
-    expect(button.getAttribute('aria-pressed')).toBe('false');
     expect(document.activeElement).toBe(button);
   });
 
   it('el detalle muestra el nombre completo, decodifica el código y, en el C3, ofrece las dos disposiciones de ejes', () => {
     render();
-    cardFor('C3').click();
+    buttonFor('C3').click();
     fixture.detectChanges();
     TestBed.tick();
     const groupsDrawn = (): number[] => Array.from(el().querySelectorAll('[data-testid="vehicle-detail"] g.axle[data-group]')).map((g) => Number(g.getAttribute('data-group')));
@@ -130,7 +150,7 @@ describe('VehicleCatalogComponent', () => {
     http.expectOne(`${API}/vehicles`).flush({ data: dto, meta: {} });
     fixture = TestBed.createComponent(VehicleCatalogComponent);
     fixture.detectChanges();
-    cardFor('C2').click();
+    buttonFor('C2').click();
     fixture.detectChanges();
 
     expect(el().querySelector('[data-testid="layout-default"]')).toBeNull();
@@ -139,16 +159,14 @@ describe('VehicleCatalogComponent', () => {
 
   it('el detalle de un vehículo con variantes las lista; sin verificar no inventa PBV', async () => {
     render();
-    cardFor('C4').click();
+    await tall();
+    buttonFor('C4').click();
     fixture.detectChanges();
     TestBed.tick();
     expect(el().querySelectorAll('[data-testid="detail-variants"] li').length).toBe(2);
     await closeDialog('vehicle-detail');
 
-    click('[data-testid="open-table"]');
-    TestBed.tick();
-    const row = Array.from(el().querySelectorAll<HTMLButtonElement>('[data-testid="table-open"]')).find((b) => b.textContent!.trim() === 'C3R3')!;
-    row.click();
+    buttonFor('C3R3').click();
     fixture.detectChanges();
     TestBed.tick();
 
@@ -156,34 +174,9 @@ describe('VehicleCatalogComponent', () => {
     expect(el().querySelector('[data-testid="detail-pbv"]')).toBeNull();
   });
 
-  it('«Ver tabla completa» abre un diálogo con TODAS las configuraciones, sus datos y devuelve el foco al botón al cerrar', async () => {
+  it('en la tabla los filtros por familia dejan solo esa familia y «Todos» las devuelve', async () => {
     render();
-    const open = q<HTMLButtonElement>('[data-testid="open-table"]');
-    open.focus();
-    open.click();
-    fixture.detectChanges();
-    TestBed.tick();
-
-    expect(q<HTMLDialogElement>('[data-testid="vehicle-table"]').open).toBeTrue();
-    expect(tableCodes()).toEqual(VEHICLES.map((v) => v.code));
-    expect(q('[data-testid="code-guide"]').textContent).toContain('C = Camión');
-    expect(q('[data-testid="code-guide"]').textContent).toContain('S = Semirremolque');
-    expect(q('[data-testid="code-guide"]').textContent).toContain('El número indica los ejes de esa parte.');
-    expect(el().querySelectorAll('[data-testid="table-row"]')[0].textContent).toContain('uno delantero y uno trasero');
-    const row = el().querySelectorAll('[data-testid="table-row"]')[2];
-    expect(row.textContent).toContain('36.000 kg');
-    expect(row.textContent).toContain('500 kg');
-    expect(row.querySelector('svg[role="img"]')).not.toBeNull();
-    expect(el().querySelectorAll('[data-testid="table-row"]')[9].textContent).toContain('Sin dato verificado');
-
-    await closeDialog('vehicle-table');
-    expect(el().querySelector('[data-testid="vehicle-table"]')).toBeNull();
-    expect(document.activeElement).toBe(open);
-  });
-
-  it('en la tabla los filtros por familia dejan solo esa familia y «Todos» las devuelve', () => {
-    render();
-    click('[data-testid="open-table"]');
+    await tall();
 
     click('[data-testid="filter-RIGID"]');
     expect(tableCodes()).toEqual(['C2', 'C3', 'C4']);
@@ -198,9 +191,9 @@ describe('VehicleCatalogComponent', () => {
     expect(tableCodes().length).toBe(VEHICLES.length);
   });
 
-  it('en la tabla la búsqueda coincide con el código y la designación, sin distinguir mayúsculas', () => {
+  it('en la tabla la búsqueda coincide con el código y la designación, sin distinguir mayúsculas', async () => {
     render();
-    click('[data-testid="open-table"]');
+    await tall();
     const type = (value: string): void => { const input = q<HTMLInputElement>('[data-testid="vehicle-search"]'); input.value = value; input.dispatchEvent(new Event('input')); fixture.detectChanges(); };
 
     type('c3s');
@@ -214,7 +207,6 @@ describe('VehicleCatalogComponent', () => {
 
   it('la fuente normativa va en la tabla completa como enlace externo seguro', () => {
     render();
-    click('[data-testid="open-table"]');
     const link = q<HTMLAnchorElement>('[data-testid="regulation"] a');
 
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
@@ -222,70 +214,57 @@ describe('VehicleCatalogComponent', () => {
     expect(q('[data-testid="regulation"]').textContent).toContain('MinTransporte');
   });
 
-  it('mientras carga no ofrece la tabla completa', () => {
+  it('mientras carga no muestra la tabla', () => {
     TestBed.inject(EmissionsFacade).loadVehicles();
     fixture = TestBed.createComponent(VehicleCatalogComponent);
     fixture.detectChanges();
 
-    expect(q<HTMLButtonElement>('[data-testid="open-table"]').disabled).toBeTrue();
+    expect(el().querySelector('table')).toBeNull();
     http.expectOne(`${API}/vehicles`);
   });
 
-  describe('efecto 3D de las tarjetas', () => {
-    const diagram = (): HTMLElement => cardFor('C2').querySelector('app-vehicle-diagram')!;
-    const pointer = (type: string, pointerType: string, x = 10, y = 10): void => {
-      cardFor('C2').dispatchEvent(new PointerEvent(type, { pointerType, clientX: x, clientY: y, bubbles: true }));
+  describe('filas por página según el alto', () => {
+    const many = Array.from({ length: 40 }, (_, i) => vehicleDto({ code: `V${i + 1}`, designation: `V${i + 1}` }));
+
+    it('con 40 configuraciones y sin alto que medir se pagina con el valor por defecto y se navega con Anterior / Siguiente', () => {
+      render(many);
+
+      expect(tableCodes().length).toBe(DEFAULT_VEHICLE_ROWS);
+      expect(q('[data-testid="page-range"]').textContent).toBe(`1–${DEFAULT_VEHICLE_ROWS} de 40`);
+      expect(q<HTMLButtonElement>('[data-testid="page-prev"]').disabled).toBeTrue();
+      click('[data-testid="page-next"]');
+      expect(tableCodes()[0]).toBe(`V${DEFAULT_VEHICLE_ROWS + 1}`);
+      click('[data-testid="page-prev"]');
+      expect(tableCodes()[0]).toBe('V1');
+    });
+
+    it('al filtrar o buscar vuelve a la primera página', () => {
+      render(many);
+      click('[data-testid="page-next"]');
+      const input = q<HTMLInputElement>('[data-testid="vehicle-search"]');
+      input.value = 'V1';
+      input.dispatchEvent(new Event('input'));
       fixture.detectChanges();
-    };
 
-    it('cada tarjeta es un botón nativo (se abre con clic, Enter o Espacio) con un solo dibujo accesible dentro', () => {
-      render();
-      const card = cardFor('C2');
+      expect(tableCodes()[0]).toBe('V1');
+    });
+  });
 
-      expect(card.tagName).toBe('BUTTON');
-      expect(card.getAttribute('type')).toBe('button');
-      expect(card.querySelectorAll('svg[role="img"]').length).toBe(1);
-      card.click();
-      fixture.detectChanges();
-      expect(el().querySelector('[data-testid="vehicle-detail"]')).not.toBeNull();
+  describe('vehicleRowsFor', () => {
+    it('sin medida usa el valor por defecto y nunca baja del mínimo (las 5 de la fila anterior)', () => {
+      expect(vehicleRowsFor(null)).toBe(DEFAULT_VEHICLE_ROWS);
+      expect(vehicleRowsFor(Number.NaN)).toBe(DEFAULT_VEHICLE_ROWS);
+      expect(vehicleRowsFor(0)).toBe(MIN_VEHICLE_ROWS);
+      expect(vehicleRowsFor(-50)).toBe(MIN_VEHICLE_ROWS);
     });
 
-    it('al pasar el ratón las ruedas dan una vuelta y al salir vuelven al reposo', () => {
-      render();
-      pointer('pointerenter', 'mouse');
-      expect(diagram().classList).toContain('spinning');
-      pointer('pointerleave', 'mouse');
-      expect(diagram().classList).not.toContain('spinning');
-    });
+    it('cabe una fila más cada VEHICLE_ROW_PX de alto y hay un máximo', () => {
+      const base = VEHICLE_HEAD_PX + VEHICLE_FOOT_PX;
 
-    it('el vehículo se inclina con el puntero (máximo 6°) solo con ratón y sin «reducir movimiento»', () => {
-      render();
-      const host = el().querySelector('app-vehicle-card') as HTMLElement;
-      const box = cardFor('C2').getBoundingClientRect();
-
-      pointer('pointermove', 'mouse', box.right, box.bottom);
-      expect(host.style.getPropertyValue('--ry')).toBe('6.0deg');
-      expect(host.style.getPropertyValue('--rx')).toBe('-6.0deg');
-      pointer('pointerleave', 'mouse');
-      expect(host.style.getPropertyValue('--ry')).toBe('');
-
-      pointer('pointermove', 'touch', box.right, box.bottom);
-      expect(host.style.getPropertyValue('--ry')).toBe('');
-
-      spyOn(window, 'matchMedia').and.returnValue({ matches: true } as MediaQueryList);
-      pointer('pointermove', 'mouse', box.right, box.bottom);
-      expect(host.style.getPropertyValue('--ry')).toBe('');
-    });
-
-    it('el CSS solo anima transform y box-shadow, y con «reducir movimiento» o sin hover quita la elevación y la inclinación', () => {
-      render();
-      const css = Array.from(document.querySelectorAll('style')).map((s) => s.textContent ?? '').find((c) => c.includes('perspective: 640px'))!;
-
-      expect(css).toMatch(/perspective: 640px/);
-      expect(css).toMatch(/transition:\s*transform[^;]*box-shadow/);
-      expect(css).toMatch(/@media \(hover: hover\)[\s\S]*--lift: -4px/);
-      expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\), \(hover: none\)[\s\S]*transition: none;[\s\S]*transform: none/);
-      expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+      expect(vehicleRowsFor(base + VEHICLE_ROW_PX * 12)).toBe(12);
+      expect(vehicleRowsFor(base + VEHICLE_ROW_PX * 12 + VEHICLE_ROW_PX - 1)).toBe(12);
+      expect(vehicleRowsFor(base + VEHICLE_ROW_PX * 13)).toBe(13);
+      expect(vehicleRowsFor(100000)).toBe(MAX_VEHICLE_ROWS);
     });
   });
 });

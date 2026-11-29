@@ -90,3 +90,19 @@ Sin permisos: login es público (`guestGuard`), la activación es pública y la 
 - **Nuevo destino post-login por rol**: modificar `startSuccessTransition` (`login.component.ts`) o, mejor, extraer la política de redirección.
 - **Nuevos mensajes de error**: se agregan en `core/errors/error-catalog.ts`; el componente sólo muestra `AppError.message`.
 - Pruebas: specs existentes cubren validación, transición animada (fakeAsync), `returnUrl`, roles y a11y; usar `data-testid` listados arriba.
+
+## 10. Renovación de sesión (refresh)
+
+Solo si `GET /auth/me` informa `session_refreshable=true` (el backend tiene `LOGYCA_B2C_REFRESH_URL`); si no, todo sigue como antes (la sesión termina al caducar el token).
+
+| Pieza | Rol |
+|---|---|
+| `domain/repositories/session-refresh.repository.ts` + `HttpSessionRefreshRepository` | `POST /auth/refresh` sin cuerpo; devuelve solo `expiresAt`. Ningún token pasa por JavaScript. |
+| `core/auth/session-refresh.policy.ts` | Único lugar de los números: fracción 0,75, margen 60 s, mínimo 5 s, reintentos 5/15/30/60 s, ventana de adopción 10 s, eventos de actividad. |
+| `SessionRefreshService` | Un vuelo por pestaña + cerrojo `navigator.locks` entre pestañas; resultado `ok` / `invalid` (401) / `transient`. |
+| `SessionKeepAlive` | Programa la renovación proactiva consciente de la actividad; reintenta con espera creciente sin cerrar la sesión; `invalid` cierra con `reason=expired`. |
+| `errorInterceptor` | 401 con sesión renovable: renueva y reintenta UNA vez; `/auth/*` nunca; refresh `invalid` cierra la sesión, `transient` la conserva. |
+| `SessionBootstrap` | Al arrancar, un 401 de `/auth/me` intenta una renovación (cookie de refresh vigente); la señal `refreshed` de otra pestaña se adopta con `/auth/me`. |
+
+Límite conocido: si la sesión pasa inactiva más que la vida absoluta de la cookie de refresh (`AUTH_REFRESH_MAX_LIFETIME_SECONDS` del backend) o el proveedor revoca el refresh token, la siguiente petición da 401 y se cierra con el aviso «Tu sesión expiró. Inicia sesión nuevamente.». Una pestaña inactiva NO sostiene la sesión: la renovación proactiva espera a la próxima interacción.
+

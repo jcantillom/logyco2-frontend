@@ -24,6 +24,10 @@ export interface DataOriginShareDto {
 }
 
 export interface InventoryCoverageDto {
+  /** Todas las filas de las cargas completadas (incluye los repetidos resueltos); ausente en servidores anteriores. */
+  readonly processed_trips?: number;
+  /** Repetidos que el sistema resolvió solo y no cuentan; ausente en servidores anteriores. */
+  readonly repeated_resolved_trips?: number;
   readonly eligible_trips?: number;
   readonly calculated_trips?: number;
   readonly pending_trips?: number;

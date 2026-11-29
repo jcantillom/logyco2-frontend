@@ -22,11 +22,11 @@ describe('FuelShareCardComponent', () => {
   }
 
   it('la cabecera lleva el chip de ícono, el título, la línea de apoyo y el periodo elegido', () => {
-    render({ periodLabel: 'Todos los periodos' });
+    render({ periodLabel: 'Todo el historial' });
 
-    expect(text('h2')).toBe('Emisiones por tipo de combustible');
+    expect(text('h2')).toBe('Emisiones por combustible');
     expect(text('.ht p')).toBe('Participación de cada combustible en el periodo elegido');
-    expect(text('[data-testid="chart-period"]')).toBe('Todos los periodos');
+    expect(text('[data-testid="chart-period"]')).toBe('Todo el historial');
     expect(q('.hdr .ico')!.classList).toContain('chip');
     expect(q('section')!.getAttribute('aria-labelledby')).toBe('fc-title');
   });

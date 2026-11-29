@@ -33,6 +33,8 @@ export class TripVoidFacade {
   readonly saving = signal(false);
   readonly error = signal<AppError | null>(null);
   readonly announcement = signal('');
+  /** El último viaje que quedó anulado (tal como lo devolvió el servidor): otras pantallas lo usan para actualizar lo que muestran. */
+  readonly voided = signal<TripDetail | null>(null);
 
   readonly canVoid = computed(() => this.access.can('imports:create'));
   readonly isOpen = computed(() => this.trip() !== null);
@@ -76,6 +78,7 @@ export class TripVoidFacade {
         const message = outcome.alreadyVoided ? 'Este viaje ya estaba anulado.' : 'Viaje anulado. Ya no cuenta en tus emisiones.';
 
         this.cancel();
+        this.voided.set(outcome.trip);
         this.operations.detail.replace(outcome.trip);
         this.operations.reload();
         this.toast.success(message);

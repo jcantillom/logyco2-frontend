@@ -1,6 +1,9 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { CurrentUser } from '../../domain/models/identity';
 
+/** Pista NO sensible (solo «1») de que esta sesión es renovable: permite decidir, al arrancar en frío, si vale la pena intentar renovar. */
+export const REFRESH_HINT_KEY = 'logyco2.session.refreshable';
+
 /**
  * Estado de sesión en memoria. NO contiene el token.
  *
@@ -25,6 +28,23 @@ export class SessionStore {
     return value ? new Date(value) : null;
   });
 
+  private writeHint(on: boolean): void {
+    try {
+      if (on) localStorage.setItem(REFRESH_HINT_KEY, '1');
+      else localStorage.removeItem(REFRESH_HINT_KEY);
+    } catch {
+      // Sin almacenamiento: al arrancar no se intentará renovar (el 401 lleva al login).
+    }
+  }
+
+  /** El backend puede renovar la sesión: hay que mantenerla viva mientras la persona la use. */
+  readonly refreshable = computed(() => this.userState()?.sessionRefreshable === true);
+
+  /** Una renovación correcta informa la nueva caducidad (el resto de la persona no cambia). */
+  updateSessionExpiry(expiresAt: string): void {
+    this.userState.update((user) => (user ? { ...user, sessionExpiresAt: expiresAt } : user));
+  }
+
   /** El backend confirmó una identidad válida (login o restauración) aunque aún no haya usuario local. */
   markIdentity(): void {
     this.identityState.set(true);
@@ -32,9 +52,25 @@ export class SessionStore {
 
   setUser(user: CurrentUser): void {
     this.userState.set(user);
+    this.writeHint(user.sessionRefreshable === true);
+  }
+
+  /** ¿La última sesión de este navegador era renovable? (la cookie de refresh es HttpOnly: no se puede mirar). */
+  hadRefreshableSession(): boolean {
+    try {
+      return localStorage.getItem(REFRESH_HINT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  /** Restituye la pista (p. ej. tras un fallo transitorio al arrancar, para no perder la posibilidad de renovar). */
+  rememberRefreshable(): void {
+    this.writeHint(true);
   }
 
   clear(): void {
+    this.writeHint(false);
     this.identityState.set(false);
     this.userState.set(null);
   }

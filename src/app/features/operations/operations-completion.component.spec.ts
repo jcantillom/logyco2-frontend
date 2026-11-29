@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { buildUser, membership, ORG_ENVIA } from '../../../testing/builders';
 import {
-  COMPLETIONS_URL, EXPORTS_URL, OPERATIONS_URL, bulkApplyDto, bulkPreviewDto, capped, completionOutDto, completionPlateDto, completionPlatesBody, completionStateDto, completionUrl, exportsBody, operationTripDto, operationsPageBody, pendingTripDetailDto, tabCountsDto,
+  COMPLETIONS_URL, EXPORTS_URL, OPERATIONS_URL, bulkApplyDto, bulkPreviewDto, capped, completionOutDto, completionPlateDto, completionPlatesBody, completionStateDto, completionUrl, distanceCompletionStateDto, exportsBody, operationTripDto, operationsPageBody, pendingTripDetailDto, tabCountsDto,
   tripDetailDto,
 } from '../../../testing/operations';
 import { provideTestApp, signInAs } from '../../../testing/providers';
@@ -136,7 +136,7 @@ describe('Operaciones logísticas: completar datos', () => {
       expect(qa('[data-testid^="field-"]:not([data-testid="field-error"])').map((f) => f.getAttribute('data-testid'))).toEqual(['field-efficiency.value', 'field-efficiency.unit']);
       expect(q('[data-testid="field-distance_km"]')).toBeNull();
       expect(q('[data-testid="field-fuel_type"]')).toBeNull();
-      expect(text('[data-testid="completion-form"]')).toContain('Falta: Hay distancia, pero falta el rendimiento del vehículo');
+      expect(text('[data-testid="completion-form"]')).toContain('Falta: Hay distancia, pero falta el rendimiento del vehículo: declare el rendimiento del vehículo en su ficha o cárguelo con la ficha de rendimiento por vehículo (Excel)');
       const value = q<HTMLInputElement>('[data-testid="field-efficiency.value"]')!;
       const unit = q<HTMLSelectElement>('[data-testid="field-efficiency.unit"]')!;
 
@@ -167,6 +167,101 @@ describe('Operaciones logísticas: completar datos', () => {
       expect(qa('fieldset').map((f) => f.getAttribute('data-testid'))).toEqual(['group-distance', 'group-consumption']);
       expect(qa('[data-testid="group-consumption"] [data-testid^="field-"]').length).toBe(2);
       expect(text('[data-testid="completion-form"]')).toContain('Mayor que 0 y hasta 5.000');
+    });
+
+    it('la distancia del viaje se llama «Km recorridos», lleva su unidad, la fuente «Declarada por la empresa», la ayuda de la empresa y no viene precargada', () => {
+      init([pendingRow(1)]);
+      openDetail();
+      openForm(
+        completionStateDto({
+          fields: [{ name: 'distance_km', label: 'Distancia (km)', kind: 'number', group: 'distance', options: null, range: { min_exclusive: '0', max: '5000' }, hint: 'texto del servidor' }],
+        }),
+      );
+
+      expect(text('label[for="cf-distance_km"]')).toContain('Km recorridos');
+      expect(text('[data-testid="distance-unit"]')).toBe('(km)');
+      expect(text('[data-testid="distance-source"]')).toBe('Declarada por la empresa');
+      expect(text('#cf-distance_km-hint')).toBe('Distancia real recorrida en este viaje. No se inventa ni se promedia: la declara su empresa.');
+      expect(q<HTMLInputElement>('[data-testid="field-distance_km"]')!.value).toBe('');
+      expect(q('[data-testid="field-distance_km"]')!.getAttribute('aria-describedby')).toBe('cf-distance_km-hint cf-distance_km-range');
+    });
+
+    describe('selector «Declarada / Odómetro»', () => {
+      const radios = (): HTMLInputElement[] => qa<HTMLInputElement>('[data-testid="distance-source-selector"] input[type="radio"]');
+      const choose = (value: string): void => {
+        const radio = q<HTMLInputElement>(`[data-testid="distance-source-${value}"]`)!;
+
+        radio.checked = true;
+        radio.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      };
+
+      it('se alimenta de source_options del servidor, marca la primera, es un grupo de opciones con nombre accesible y explica cada una (sin el rótulo fijo)', () => {
+        init([pendingRow(1)]);
+        openDetail();
+        openForm(distanceCompletionStateDto());
+
+        expect(q('[data-testid="distance-source-selector"]')!.getAttribute('role')).toBe('radiogroup');
+        expect(q('[data-testid="distance-source-selector"]')!.getAttribute('aria-label')).toBe('Origen de la distancia');
+        expect(radios().map((r) => [r.value, r.checked])).toEqual([['USER', true], ['ODOMETER', false]]);
+        expect(qa('[data-testid="distance-source-selector"] label').map((l) => l.textContent?.trim())).toEqual(['Declarada', 'Odómetro']);
+        expect(text('[data-testid="distance-source-help"]')).toBe('Odómetro: kilómetros según el tablero del vehículo. Declarada: distancia que tú informas.');
+        expect(q('[data-testid="distance-source-selector"]')!.getAttribute('aria-describedby')).toBe('cf-distance_km-src-help');
+        expect(q('[data-testid="distance-source"]')).toBeNull();
+      });
+
+      it('al elegir «Odómetro» y escribir los km, el PATCH lleva distance_km y distance_source ODOMETER', () => {
+        init([pendingRow(1)]);
+        openDetail();
+        openForm(distanceCompletionStateDto());
+        choose('ODOMETER');
+        type('[data-testid="field-distance_km"]', '12,5');
+        click('[data-testid="completion-save"]');
+        const request = patch();
+
+        expect(request.request.body).toEqual({ expected_version: 0, distance_km: '12,5', distance_source: 'ODOMETER' });
+        request.flush({ data: completionOutDto(), meta: {} });
+        summary().flush({ data: tabCountsDto(), meta: {} });
+      });
+
+      it('sin tocar el selector con km escritos, envía la procedencia predeterminada del servidor (la primera)', () => {
+        init([pendingRow(1)]);
+        openDetail();
+        openForm(distanceCompletionStateDto());
+        type('[data-testid="field-distance_km"]', '40');
+        click('[data-testid="completion-save"]');
+        const request = patch();
+
+        expect(request.request.body).toEqual({ expected_version: 0, distance_km: '40', distance_source: 'USER' });
+        request.flush({ data: completionOutDto(), meta: {} });
+        summary().flush({ data: tabCountsDto(), meta: {} });
+      });
+
+      it('elegir la procedencia sin km no es un dato: Guardar sigue deshabilitado (el servidor responde 422 si viaja sola)', () => {
+        init([pendingRow(1)]);
+        openDetail();
+        openForm(distanceCompletionStateDto());
+        choose('ODOMETER');
+
+        expect(radios()[1].checked).toBeTrue();
+        expect((q('[data-testid="completion-save"]') as HTMLButtonElement).disabled).toBeTrue();
+      });
+
+      it('sin source_options (otro motivo o un servidor anterior) se queda el rótulo «Declarada por la empresa» y no se envía distance_source', () => {
+        init([pendingRow(1)]);
+        openDetail();
+        openForm(distanceCompletionStateDto({ fields: [{ ...distanceCompletionStateDto().fields[0], source_options: null }] }));
+
+        expect(q('[data-testid="distance-source-selector"]')).toBeNull();
+        expect(text('[data-testid="distance-source"]')).toBe('Declarada por la empresa');
+        type('[data-testid="field-distance_km"]', '40');
+        click('[data-testid="completion-save"]');
+        const request = patch();
+
+        expect(request.request.body).toEqual({ expected_version: 0, distance_km: '40' });
+        request.flush({ data: completionOutDto(), meta: {} });
+        summary().flush({ data: tabCountsDto(), meta: {} });
+      });
     });
 
     it('Guardar envía lo escrito, con la coma decimal tal cual, muestra «Guardando…» con aria-busy y luego el resultado que calculó el servidor; la fila se actualiza sin recargar la lista', fakeAsync(() => {

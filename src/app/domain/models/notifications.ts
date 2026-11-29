@@ -1,9 +1,9 @@
-export type NotificationKind = 'VEHICLES_NEW' | 'VEHICLES_CHANGED' | 'POSSIBLE_DUPLICATES' | 'SHARED_OPERATIONS' | 'EFFICIENCY_ESTIMATED';
+export type NotificationKind = 'VEHICLES_NEW' | 'VEHICLES_CHANGED' | 'POSSIBLE_DUPLICATES' | 'SHARED_OPERATIONS' | 'EFFICIENCY_ESTIMATED' | 'PENDING_TRIPS';
 
 /** A qué carga apuntan todos los avisos. */
 interface PayloadBase {
   readonly importId: string;
-  /** `MANUAL`: el aviso viene de un viaje registrado a mano, que no es una carga de archivo (no tiene revisión en «Cargas»): el aviso lleva a «Calidad de datos». */
+  /** `MANUAL`: el aviso viene de un viaje registrado a mano, que no es una carga de archivo (no tiene revisión en «Cargas»): el aviso lleva a la revisión de viajes por confirmar en «Cargar información». */
   readonly importKind: 'MANUAL' | null;
 }
 
@@ -24,7 +24,16 @@ export interface EfficiencyEstimatedPayload extends PayloadBase {
   readonly pendingTrips: number;
 }
 
-export type NotificationPayload = VehiclesPayload | SharedOperationsPayload | EfficiencyEstimatedPayload;
+/** Aviso diario de viajes pendientes de completar: solo conteos; no apunta a una carga. */
+export interface PendingTripsPayload {
+  readonly pendingTrips: number;
+  /** Desde hace cuántos días están pendientes. */
+  readonly days: number;
+  /** Pestaña de Viajes a la que lleva el aviso. */
+  readonly view: 'pending';
+}
+
+export type NotificationPayload = VehiclesPayload | SharedOperationsPayload | EfficiencyEstimatedPayload | PendingTripsPayload;
 
 interface NotificationBase {
   readonly id: string;
@@ -39,4 +48,5 @@ interface NotificationBase {
 export type NotificationItem =
   | (NotificationBase & { readonly kind: 'VEHICLES_NEW' | 'VEHICLES_CHANGED' | 'POSSIBLE_DUPLICATES'; readonly payload: VehiclesPayload })
   | (NotificationBase & { readonly kind: 'SHARED_OPERATIONS'; readonly payload: SharedOperationsPayload })
-  | (NotificationBase & { readonly kind: 'EFFICIENCY_ESTIMATED'; readonly payload: EfficiencyEstimatedPayload });
+  | (NotificationBase & { readonly kind: 'EFFICIENCY_ESTIMATED'; readonly payload: EfficiencyEstimatedPayload })
+  | (NotificationBase & { readonly kind: 'PENDING_TRIPS'; readonly payload: PendingTripsPayload });

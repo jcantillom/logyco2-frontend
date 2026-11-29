@@ -13,6 +13,19 @@ export interface ImportHeadline {
   readonly pending: number;
 }
 
+/** Resultado REAL de una carga terminada (viajes ya calculados, misma regla de inventario que el Resumen). */
+export interface ImportOutcome {
+  readonly calculated: number;
+  /** Parte de `calculated` con rendimiento estimado por referencia técnica. */
+  readonly referenceEstimated: number;
+  readonly pending: number;
+  readonly blocked: number;
+  /** Retenidos para revisión de posibles duplicados. */
+  readonly held: number;
+  /** Duplicados confirmados o resueltos como el mismo viaje. */
+  readonly duplicate: number;
+}
+
 /** Estado de la confirmación de una carga sin viajes calculables; solo existe en esas cargas (el servidor decide cuáles). */
 export interface ImportNotCalculable {
   /** `null` mientras nadie confirmó conservar el archivo. */
@@ -83,6 +96,8 @@ export interface ImportSummary {
   readonly finishedAt: string | null;
   readonly createdByName: string | null;
   readonly headline: ImportHeadline | null;
+  /** Resultado real tras el cálculo; ausente mientras la carga no tiene viajes (en curso, fallida, anterior al cálculo). */
+  readonly outcome?: ImportOutcome;
   /** Ausente mientras la carga no termina (el servidor lo entrega `null`). */
   readonly vehiclesDetected?: VehiclesDetected;
   /** Presente solo si la revisión no dejó ningún viaje calculable (hallazgo `NO_CALCULABLE_TRIPS` del servidor); Angular no recalcula este criterio. */
@@ -208,6 +223,7 @@ export interface CoverageCount {
 /** Una referencia técnica que estimaría vehículos de la carga; el valor y el rango son los del servidor. */
 export interface CoverageReference {
   readonly source: string;
+  /** Valor del rendimiento en la unidad de `unit` (km/gal, o km/m³ en gas natural); el nombre es el del servidor y no implica galones. */
   readonly valueKmPerGal: number | null;
   readonly unit: string;
   readonly uncertaintyLow: number | null;

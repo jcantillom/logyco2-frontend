@@ -1,5 +1,5 @@
 import { PaginatedResponseDto } from '../../core/http/api-envelope';
-import { CurrentUser } from '../../domain/models/identity';
+import { CurrentUser, RefreshedSession } from '../../domain/models/identity';
 import { CommercialRelationship, Organization, OrganizationTypeInfo } from '../../domain/models/organization';
 import { PlatformAdminMetrics } from '../../domain/models/platform';
 import { Page } from '../../domain/models/pagination';
@@ -22,6 +22,7 @@ import {
   OrganizationRelationshipDto,
   OrganizationTypeDto,
   PlatformMetricsDto,
+  RefreshSessionResponseDto,
   UserSummaryDto,
 } from '../dto/identity.dto';
 
@@ -76,7 +77,12 @@ export function toCurrentUser(dto: MeResponseDto): CurrentUser {
       roles: membership.roles.map((role) => ({ code: role.code, name: role.name })),
     })),
     sessionExpiresAt: dto.session_expires_at ?? null,
+    sessionRefreshable: dto.session_refreshable === true,
   };
+}
+
+export function toRefreshedSession(dto: RefreshSessionResponseDto): RefreshedSession {
+  return { expiresAt: dto.session_expires_at };
 }
 
 export function toOrganization(dto: OrganizationDto): Organization {

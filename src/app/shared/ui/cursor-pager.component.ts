@@ -33,8 +33,9 @@ export const CURSOR_PAGE_SIZES: readonly number[] = [25, 50, 100];
       </p>
       <ng-content />
       <label class="size"><span class="size-l">Filas por página</span>
-        <select aria-label="Filas por página" data-testid="page-size" [value]="pageSize()" (change)="changeSize($event)">
-          @for (size of sizes(); track size) { <option [value]="size" [selected]="size === pageSize()">{{ size }}</option> }
+        <select aria-label="Filas por página" data-testid="page-size" [value]="autoActive() ? 'auto' : pageSize()" (change)="changeSize($event)">
+          @for (size of sizes(); track size) { <option [value]="size" [selected]="!autoActive() && size === pageSize()">{{ size }}</option> }
+          @if (autoLabel()) { <option value="auto" [selected]="autoActive()">{{ autoLabel() }}@if (autoActive()) { ({{ pageSize() }}) }</option> }
         </select>
       </label>
       <div class="nav">
@@ -60,7 +61,11 @@ export class CursorPagerComponent {
   readonly keepFocus = input(false);
   readonly previous = output<void>();
   readonly next = output<void>();
+  /** Opción extra «Ajustar a la pantalla» (solo si hay rótulo); `autoActive` la marca como elegida. */
+  readonly autoLabel = input<string>('');
+  readonly autoActive = input(false);
   readonly sizeChange = output<number>();
+  readonly autoChosen = output<void>();
 
   protected go(target: { emit(): void }): void {
     if (this.busy() && this.keepFocus()) return;
@@ -69,6 +74,9 @@ export class CursorPagerComponent {
   }
 
   protected changeSize(event: Event): void {
-    this.sizeChange.emit(Number((event.target as HTMLSelectElement).value));
+    const value = (event.target as HTMLSelectElement).value;
+
+    if (value === 'auto') this.autoChosen.emit();
+    else this.sizeChange.emit(Number(value));
   }
 }

@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, untracked, viewChild } from '@angular/core';
 import { BulkPlatePreview, CompletionPlate } from '../../domain/models/operations';
 import { BULK_PAGE_SIZE, BulkCompletionFacade, PlateValue } from './bulk-completion.facade';
-import { plural, previewSummary } from './completion.view';
+import { previewSummary } from './completion.view';
 import { countText, kgText } from './operations.view';
+import { plural } from '../../shared/ui/plural';
 
 const ICON = 'M2 6h12v10H2zM14 9h4l3 3v4h-7zM5 19.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M16 19.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0';
 

@@ -5,7 +5,7 @@ import { EXPORTS_URL, OPERATIONS_URL, capped, exportJobDto, operationTripDto, op
 import { provideTestApp } from '../../../testing/providers';
 import { ExportJob, OperationsPage, TabCounts, TripDetail } from '../../domain/models/operations';
 import { OperationsRepository } from '../../domain/repositories/operations.repositories';
-import { defaultReportFileName } from './http-operations.repositories';
+import { defaultReportFileName, pendingTemplateFileName } from './http-operations.repositories';
 
 describe('HttpOperationsRepository y mappers de Operaciones logísticas', () => {
   let http: HttpTestingController;
@@ -99,8 +99,17 @@ describe('HttpOperationsRepository y mappers de Operaciones logísticas', () => 
     expect(request.request.params.has('limit')).toBeFalse();
     request.flush({ data: tabCountsDto({ all: capped(10000, true) }), meta: {} });
     expect(counts!.all).toEqual({ value: 10000, capped: true });
-    expect(counts!.shared).toEqual({ value: 10000, capped: true });
+    expect(counts!.shared).toEqual({ value: 10, capped: false });
     expect(counts!.pending).toEqual({ value: 12, capped: false });
+  });
+
+  it('GET .../summary?exact=true pide el conteo exacto con los mismos filtros', () => {
+    repository.summary(ORG_ENVIA.id, { fuel: 'GASOLINE' }, true).subscribe();
+    const request = http.expectOne((r) => r.url === `${OPERATIONS_URL}/summary`);
+
+    expect(request.request.params.get('exact')).toBe('true');
+    expect(request.request.params.get('fuel')).toBe('GASOLINE');
+    request.flush({ data: tabCountsDto(), meta: {} });
   });
 
   it('GET .../trips/{id} pide el detalle bajo demanda y lo mapea (valores guardados, factor y fuente, historial)', () => {
@@ -171,6 +180,38 @@ describe('HttpOperationsRepository y mappers de Operaciones logísticas', () => 
 
     expect(name).toMatch(/^operaciones-logisticas_\d{8}\.xlsx$/);
     expect(defaultReportFileName(new Date(2026, 10, 3))).toBe('operaciones-logisticas_20261103.xlsx');
+  });
+
+  describe('pendientes en formato plantilla', () => {
+    it('exportPendingTemplate: GET .../export/template como blob; solo envía import_file_id y from/to y toma el nombre de Content-Disposition', () => {
+      let result: { blob: Blob; fileName: string } | undefined;
+
+      repository.exportPendingTemplate(ORG_ENVIA.id, { importFileId: 'f-1', from: '2026-01-01', to: '2026-03-31' }).subscribe((f) => (result = f));
+      const request = http.expectOne((r) => r.url === `${OPERATIONS_URL}/export/template`);
+
+      expect(request.request.method).toBe('GET');
+      expect(request.request.responseType).toBe('blob');
+      expect(request.request.params.keys().sort()).toEqual(['from', 'import_file_id', 'to']);
+      expect(request.request.params.get('import_file_id')).toBe('f-1');
+      request.flush(new Blob(['xlsx']), { headers: { 'Content-Disposition': 'attachment; filename="viajes-pendientes_20261123-0905.xlsx"' } });
+
+      expect(result!.fileName).toBe('viajes-pendientes_20261123-0905.xlsx');
+    });
+
+    it('sin alcance no envía parámetros, y sin Content-Disposition usa viajes-pendientes_<yyyymmdd-hhmm>.xlsx en hora de Colombia', () => {
+      let name = '';
+
+      repository.exportPendingTemplate(ORG_ENVIA.id, {}).subscribe((f) => (name = f.fileName));
+      const request = http.expectOne((r) => r.url === `${OPERATIONS_URL}/export/template`);
+
+      expect(request.request.params.keys().length).toBe(0);
+      request.flush(new Blob(['x']));
+
+      expect(name).toMatch(/^viajes-pendientes_\d{8}-\d{4}\.xlsx$/);
+      // 2026-11-24 03:05 UTC es el 23 a las 22:05 en Colombia (UTC-5, sin horario de verano); medianoche local cae en el día siguiente en UTC.
+      expect(pendingTemplateFileName(new Date('2026-11-24T03:05:00Z'))).toBe('viajes-pendientes_20261123-2205.xlsx');
+      expect(pendingTemplateFileName(new Date('2026-01-01T05:00:00Z'))).toBe('viajes-pendientes_20260101-0000.xlsx');
+    });
   });
 
   describe('reportes en segundo plano', () => {

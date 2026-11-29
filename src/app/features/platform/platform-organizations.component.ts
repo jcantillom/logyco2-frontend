@@ -20,11 +20,11 @@ import { PAGE_SIZES, PagerComponent } from '../../shared/ui/pager.component';
 import { OrgTypeChipComponent } from './org-type-chip.component';
 import { PERSON_STATUS_LABELS } from './platform-labels';
 import { PlatformDashboardFacade, PlatformOrganizationsFacade, PlatformUsersFacade } from './platform.facades';
+import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/timing';
 
 export { hueOf, initialsOf };
 
 const SIZE_KEY = 'logyco2.platform.organizations.pageSize';
-const SEARCH_DEBOUNCE_MS = 300;
 const SORTS: readonly OrganizationSort[] = ['name', 'created_at', 'status'];
 
 /** Atajos de gestión (los indicadores): cada uno es un único criterio que el servidor resuelve. */

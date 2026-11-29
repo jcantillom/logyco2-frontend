@@ -42,10 +42,10 @@ describe('PeriodSelectorComponent', () => {
     expect(q('.chev')!.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('con «todos» muestra «Todos los periodos (Ene 2026 a Jun 2026)» y su tipo', () => {
+  it('con «todos» muestra «Todo el historial · Ene 2026 a Jun 2026» y su tipo', () => {
     render();
 
-    expect(text('[data-testid="period-range"]')).toBe('Todos los periodos (Ene 2026 a Jun 2026)');
+    expect(text('[data-testid="period-range"]')).toBe('Todo el historial · Ene 2026 a Jun 2026');
     // El rango largo ya llena el control: el tipo no se muestra ahí (sigue en el panel).
     expect(q('[data-testid="period-kind"]')).toBeNull();
     trigger().click();
@@ -61,7 +61,7 @@ describe('PeriodSelectorComponent', () => {
     expect(trigger().getAttribute('aria-expanded')).toBe('true');
     expect(q('[role="listbox"]')!.getAttribute('aria-label')).toBe('Periodos cargados');
     expect(options().length).toBe(3);
-    expect(options().map((o) => o.querySelector('strong')!.textContent)).toEqual(['Todos los periodos', 'Abr 2026 a Jun 2026', 'Ene 2026 a Mar 2026']);
+    expect(options().map((o) => o.querySelector('strong')!.textContent)).toEqual(['Todo el historial', 'Abr 2026 a Jun 2026', 'Ene 2026 a Mar 2026']);
     expect(options().map((o) => o.querySelector('small')!.textContent)).toEqual(['3 cargas · 3.400.500 viajes', '2 cargas · 3.400.000 viajes', '1 carga · 500 viajes']);
     expect(options().map((o) => o.querySelector('.k')!.textContent)).toEqual(['Semestral', 'Trimestral', 'Trimestral']);
     expect(options().map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
@@ -249,7 +249,7 @@ describe('PeriodSelectorComponent', () => {
 
       expect(getComputedStyle(range).textOverflow).toBe('ellipsis');
       expect(getComputedStyle(range).whiteSpace).toBe('nowrap');
-      expect(trigger().getAttribute('title')).toBe('Todos los periodos (Ene 2026 a Jun 2026)');
+      expect(trigger().getAttribute('title')).toBe('Todo el historial · Ene 2026 a Jun 2026');
     });
 
     it('el tipo se ve bajo la etiqueta solo si el rango es corto; en el panel siempre está en cada opción', () => {

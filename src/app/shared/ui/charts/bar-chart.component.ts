@@ -75,7 +75,7 @@ let nextId = 0;
               <rect class="bar" [class.partial]="bar.partial" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.width" [attr.height]="bar.height" [attr.rx]="layout().dense ? 1 : 5" data-testid="bar">@if (!bar.tip) { <title>{{ bar.label }}: {{ bar.valueLabel }} {{ unit() }}</title> }</rect>
               @if (!layout().dense) { <rect class="sheen" [attr.x]="bar.x" [attr.y]="bar.y" [attr.width]="bar.width" [attr.height]="bar.height" rx="5" [attr.fill]="'url(#' + gradientId + ')'" aria-hidden="true" /> }
             }
-            @if (!layout().dense) { <text class="val" [attr.x]="layout().rotateValues ? bar.cx + 3 : bar.cx" [attr.y]="bar.y - 4" [attr.transform]="layout().rotateValues ? 'rotate(-90 ' + (bar.cx + 3) + ' ' + (bar.y - 4) + ')' : null" [attr.text-anchor]="layout().rotateValues ? 'start' : 'middle'" data-testid="bar-value">{{ bar.valueLabel }}</text> }
+            @if (!layout().dense && showValue($index)) { <text class="val" [attr.x]="rotateValues() ? bar.cx + 3 : valueX(bar.cx)" [attr.y]="bar.y - (extremes() ? 8 : 4)" [attr.transform]="rotateValues() ? 'rotate(-90 ' + (bar.cx + 3) + ' ' + (bar.y - 4) + ')' : null" [attr.text-anchor]="rotateValues() ? 'start' : 'middle'" data-testid="bar-value">{{ bar.valueLabel }}</text> }
           }
           @if (bar.showLabel) { <text class="month" [class.partial]="bar.partial" [class.rot]="layout().rotateAxis" [attr.x]="bar.cx" [attr.y]="box().height - box().bottom + 13" [attr.transform]="layout().rotateAxis ? 'rotate(-40 ' + bar.cx + ' ' + (box().height - box().bottom + 13) + ')' : null" data-testid="bar-month">{{ bar.label }}</text> }
           @if (bar.tip) { <rect class="hit" [class.active]="active() === $index" [attr.x]="bar.slotX" [attr.y]="box().top" [attr.width]="bar.slotWidth" [attr.height]="box().height - box().top - box().bottom" (mouseenter)="active.set($index)" data-testid="bar-hit" /> }
@@ -96,7 +96,7 @@ let nextId = 0;
     </figure>
     @if (!layout().dense) { <div class="sr-only"><table data-testid="bar-table">
       <caption>{{ title() }}</caption>
-      <thead><tr><th scope="col">Mes</th><th scope="col">{{ unit() }}</th></tr></thead>
+      <thead><tr><th scope="col">{{ categoryName() }}</th><th scope="col">{{ unit() }}</th></tr></thead>
       <tbody>@for (bar of layout().bars; track $index) { <tr><th scope="row">{{ bar.label }}</th><td>{{ bar.value === null ? 'Sin dato' : bar.valueLabel }}</td></tr> }</tbody>
     </table></div> }
   `,
@@ -107,6 +107,10 @@ export class BarChartComponent {
   readonly title = input('Emisiones por mes');
   readonly seriesName = input('Emisiones (kg CO₂)');
   readonly trendName = input('Tendencia');
+  /** Encabezado de la columna de etiquetas en la tabla para lector de pantalla («Mes» por defecto; «Periodo» en Reportes). */
+  readonly categoryName = input('Mes');
+  /** Solo rotula con su cifra la barra máxima y la más reciente (las demás quedan en el tooltip, el `title` y la tabla accesible): evita cifras giradas que chocan con la tendencia. Por defecto todas llevan cifra. */
+  readonly labelExtremes = input(false);
 
   /** Barra resaltada por el puntero o el teclado (su tooltip se muestra); `null` si ninguna. */
   protected readonly active = signal<number | null>(null);
@@ -123,6 +127,38 @@ export class BarChartComponent {
   protected readonly layout = computed(() => barLayout(this.data(), this.box()));
   /** Hay tooltips propios (serie por granularidad): el SVG es un solo punto de tabulación y se recorre con las flechas. */
   protected readonly interactive = computed(() => this.data().some((d) => d.tip));
+  /** Con `labelExtremes`: posiciones de la barra máxima y de la última con dato; `null` = todas llevan cifra. */
+  protected readonly extremes = computed<ReadonlySet<number> | null>(() => {
+    if (!this.labelExtremes()) return null;
+
+    let max = -1;
+    let last = -1;
+
+    this.layout().bars.forEach((bar, i) => {
+      if (bar.value === null) return;
+
+      last = i;
+
+      if (max === -1 || bar.value > (this.layout().bars[max].value ?? 0)) max = i;
+    });
+
+    return new Set([max, last].filter((i) => i >= 0));
+  });
+  /** Con pocas cifras (solo los extremos) caben en horizontal; con todas, giran si no caben. */
+  protected readonly rotateValues = computed(() => this.extremes() === null && this.layout().rotateValues);
+  protected showValue(index: number): boolean {
+    const extremes = this.extremes();
+
+    return extremes === null || extremes.has(index);
+  }
+  /** Centro de la cifra; con solo los extremos se mantiene dentro del área del gráfico (la última barra queda junto al borde). */
+  protected valueX(cx: number): number {
+    if (this.extremes() === null) return cx;
+
+    const half = 26;
+
+    return Math.min(Math.max(cx, this.box().left + half), this.width() - this.box().right - half);
+  }
   protected readonly hasPartial = computed(() => this.layout().bars.some((b) => b.partial));
   protected readonly activeBar = computed<BarLayoutItem | null>(() => {
     const i = this.active();

@@ -54,8 +54,9 @@ describe('imports.labels', () => {
 
   it('cada código de motivo conocido tiene una acción en lenguaje llano y uno desconocido no inventa ninguna', () => {
     expect(pendingAction('VEHICLE_CONFLICT')).toBe('El cálculo de este viaje depende de un dato del vehículo que está en conflicto: confirma el vehículo en Vehículos y el viaje se recalcula.');
+    expect(pendingAction('DISTANCE_REQUIRED_INTRAMUNICIPAL')).toBe('Declara los km recorridos del viaje (mismo municipio): la plataforma no calcula ni supone una distancia dentro de un municipio.');
     expect(pendingAction('MISSING_DISTANCE_WITH_ROUTE')).toBe('Revisa el municipio de origen y destino, o agrega la distancia en km del viaje.');
-    expect(pendingAction('DISTANCE_WITHOUT_EFFICIENCY')).toBe('Agrega el rendimiento del vehículo (km por galón, litro o m³).');
+    expect(pendingAction('DISTANCE_WITHOUT_EFFICIENCY')).toBe('Agrega el rendimiento del vehículo (km/gal, km/l o km/m³ en gas natural).');
     expect(pendingAction('MISSING_ENERGY_DATA')).toBe('Agrega el consumo de combustible, o la distancia y el rendimiento.');
     expect(pendingAction('MISSING_UNIT')).toBe('Indica la unidad correcta (gal, l, m3 o kWh).');
     expect(pendingAction('UNSUPPORTED_UNIT')).toBe(pendingAction('MISSING_UNIT'));

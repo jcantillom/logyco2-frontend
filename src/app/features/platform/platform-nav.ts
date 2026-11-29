@@ -33,7 +33,8 @@ export const PLATFORM_NAV: readonly PlatformNavGroup[] = [
     { label: 'Superadministradores', path: '/plataforma/superadministradores', icon: 'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5zM5 21h14' },
   ] },
   { title: 'Descarbonización', collapsible: true, icon: LEAF_ICON, items: [
-    { label: 'Cálculo de emisiones', path: '/plataforma/calculo-emisiones', icon: 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z' },
+    { label: 'Cálculo de emisiones', path: '/plataforma/calculo-emisiones', icon: 'M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 7h8v3H8zM8 14h1M12 14h1M16 14h1M8 18h1M12 18h1M16 18h1' },
+    { label: 'Analítica BI', path: '/plataforma/analitica-bi', icon: 'M4 20h16M6 20V11M12 20V5M18 20v-6M3.5 8.5l4-3 3.5 2L17 3.5' },
   ] },
   { title: 'Herramientas complementarias', collapsible: true, items: [
     { label: 'Referencias de combustibles', path: '/plataforma/intelligence/energia', icon: 'M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M4 21h12M7 8h6M15 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3' },

@@ -42,6 +42,15 @@ describe('ImportEfficiencyCoverageComponent: rendimiento de los vehículos', () 
     expect(text('[data-testid="coverage-licence"]')).toBe('Licencia sin confirmar: solo para pruebas');
   });
 
+  it('una referencia de gas natural muestra la unidad legible «km/m³», no la cruda km/m3', () => {
+    const base = coverageDto();
+    const estimable = { ...base.without_efficiency.estimable, references: [{ ...base.without_efficiency.estimable.references[0], value_km_per_gal: 3.2, unit: 'km/m3' }] };
+    render({ without_efficiency: { ...base.without_efficiency, estimable } });
+
+    expect(text('[data-testid="coverage-references"]')).toContain('3,2 km/m³ (rango 6,1 a 9,4)');
+    expect(text('[data-testid="coverage-references"]')).not.toContain('km/m3');
+  });
+
   it('los bloqueados por licencia usan el texto del servidor; los sin referencia, sus motivos del servidor; y los sin distancia van aparte', () => {
     render();
 

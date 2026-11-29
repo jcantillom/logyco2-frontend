@@ -1,7 +1,9 @@
-import { BulkApplyResult, BulkPreview, BulkScope, CappedCount, CompletionPlatesPage, CompletionField, CompletionInput, CompletionOutcome, CompletionState, ExportJob, OperationTrip, OperationsPage, SharedState, SharedStateCode, TabCounts, TripDetail, TripPlace, TripQuantity, TripStatus } from '../../domain/models/operations';
+import { CompletionGroup, CompletionGroupKind, CompletionGroupsPage, CompletionSuggestedAction, EstimationMode, MunicipalityApplyResult, MunicipalityDistanceScope, MunicipalityPreview, VehicleCompletionInput, VehicleCompletionResult } from '../../domain/models/completion-groups';
+import { BulkApplyResult, BulkPreview, BulkScope, CappedCount, CompletionPlatesPage, DISTANCE_SOURCE_FIELD, CompletionField, CompletionInput, CompletionOutcome, CompletionState, ExportJob, OperationTrip, OperationsPage, SharedState, SharedStateCode, TabCounts, TripDetail, TripPlace, TripQuantity, TripStatus } from '../../domain/models/operations';
 import { toEvidence } from './duplicates.mappers';
 import { parseGranularity } from '../../domain/models/granularity';
 import { efficiencyBasis, efficiencyOrigin } from './vehicle-efficiency.mappers';
+import { CompletionGroupDto, CompletionGroupsPageDto, MunicipalityApplyDto, MunicipalityDistanceBodyDto, MunicipalityPreviewDto, VehicleCompletionBodyDto, VehicleCompletionDto } from '../dto/operations.dto';
 import { BulkApplyDto, BulkPreviewDto, BulkScopeDto, CappedCountDto, CompletionPlatesPageDto, CompletionFieldDto, CompletionBodyDto, CompletionOutDto, CompletionStateDto, ExportJobDto, OperationPlaceDto, OperationQuantityDto, OperationSharedDto, OperationTripDto, OperationsPageDto, TabCountsDto, TripDetailDto } from '../dto/operations.dto';
 
 /** Un decimal que llega como texto («300.0000»); vacío o no numérico es «sin dato», nunca 0. */
@@ -35,6 +37,8 @@ export const toOperationTrip = (dto: OperationTripDto): OperationTrip => ({
   reason: dto.reason ?? null,
   reasonLabel: dto.reason_label ?? null,
   dedupStatus: dto.dedup_status,
+  dedupRule: dto.dedup_rule ?? null,
+  autoResolved: dto.auto_resolved === true,
   importFileId: dto.import_file_id,
   fileName: dto.file_name,
   rowNumber: dto.row_number,
@@ -141,9 +145,12 @@ export const toTripDetail = (dto: TripDetailDto): TripDetail => ({
   correctionVersion: dto.correction_version ?? 0,
   corrected: dto.corrected ? { at: dto.corrected.at, byName: dto.corrected.by_name ?? null } : null,
   source: dto.identity.source === 'MANUAL' ? 'MANUAL' : 'FILE',
+  supersedes: dto.identity.supersedes ? { id: dto.identity.supersedes.id, tripId: dto.identity.supersedes.trip_id ?? null } : null,
+  supersededBy: dto.identity.superseded_by ? { id: dto.identity.superseded_by.id, tripId: dto.identity.superseded_by.trip_id ?? null } : null,
   registeredByName: dto.identity.registered_by_name ?? null,
   voidable: dto.voidable === true,
   voidBlockedReason: dto.void_blocked_reason ?? null,
+  quality: dto.quality ? { code: dto.quality.code, level: dto.quality.level, reasons: dto.quality.reasons ?? [] } : null,
   declared: dto.declared
     ? { fields: dto.declared.fields, fuelType: dto.declared.fuel_type ?? null, consumption: quantity(dto.declared.consumption), efficiency: quantity(dto.declared.efficiency), distanceKm: decimal(dto.declared.distance_km) }
     : null,
@@ -173,6 +180,7 @@ const toCompletionField = (dto: CompletionFieldDto): CompletionField => ({
   options: dto.options ?? null,
   range: dto.range ? { minExclusive: dto.range.min_exclusive, max: dto.range.max } : null,
   hint: dto.hint ?? null,
+  sourceOptions: dto.source_options?.length ? dto.source_options : null,
 });
 
 export const toCompletionState = (dto: CompletionStateDto): CompletionState => ({
@@ -202,7 +210,8 @@ export const toCompletionBody = (input: CompletionInput): CompletionBodyDto => {
     ...(value('fuel_type') ? { fuel_type: value('fuel_type') } : {}),
     ...(consumption ? { consumption } : {}),
     ...(efficiency ? { efficiency } : {}),
-    ...(value('distance_km') ? { distance_km: value('distance_km') } : {}),
+    // La procedencia solo viaja junto con la distancia: sin ella el servidor responde 422.
+    ...(value('distance_km') ? { distance_km: value('distance_km'), ...(value(DISTANCE_SOURCE_FIELD) ? { distance_source: value(DISTANCE_SOURCE_FIELD) } : {}) } : {}),
   };
 };
 
@@ -262,4 +271,108 @@ export const toBulkApplyResult = (dto: BulkApplyDto): BulkApplyResult => ({
   stillPending: dto.still_pending,
   held: dto.held,
   skippedIncompatible: dto.skipped_incompatible,
+});
+
+// ------------------------------------------------------------------ completar por grupo
+
+const GROUP_KINDS: readonly CompletionGroupKind[] = ['municipality', 'vehicle'];
+const SUGGESTED_ACTIONS: readonly string[] = ['DECLARE_DISTANCE_BY_MUNICIPALITY', 'SET_VEHICLE_CONFIGURATION', 'SET_VEHICLE_FUEL', 'DECLARE_VEHICLE_EFFICIENCY'];
+const ESTIMATION_MODES: readonly string[] = ['OFF', 'ASK', 'AUTO'];
+
+const toGroupKind = (value: string): CompletionGroupKind => (GROUP_KINDS.includes(value.toLowerCase() as CompletionGroupKind) ? (value.toLowerCase() as CompletionGroupKind) : 'municipality');
+
+export const toCompletionGroup = (dto: CompletionGroupDto): CompletionGroup => {
+  const kind = toGroupKind(dto.kind);
+  const form = dto.form ?? {};
+
+  return {
+    key: dto.key,
+    kind,
+    reason: dto.reason,
+    reasonLabel: dto.reason_label ?? null,
+    label: dto.label,
+    trips: dto.trips,
+    plates: dto.plates,
+    suggestedAction: dto.suggested_action && SUGGESTED_ACTIONS.includes(dto.suggested_action) ? (dto.suggested_action as CompletionSuggestedAction) : null,
+    form: {
+      field: form.field ?? null,
+      unit: form.unit ?? null,
+      minExclusive: decimal(form.min_exclusive),
+      max: decimal(form.max),
+      vehicleId: form.vehicle_id ?? null,
+      missing: form.missing ?? [],
+      fuelType: form.fuel_type ?? null,
+      configurationCode: form.configuration_code ?? null,
+      basisNote: form.basis_note ?? null,
+    },
+    municipalityCode: kind === 'municipality' ? (dto.key.split(':')[1] ?? null) : null,
+  };
+};
+
+export const toCompletionGroupsPage = (dto: CompletionGroupsPageDto): CompletionGroupsPage => {
+  const totals = (kind: CompletionGroupKind): { groups: number; trips: number } => ({ groups: dto.meta.totals?.[kind]?.groups ?? 0, trips: dto.meta.totals?.[kind]?.trips ?? 0 });
+
+  return {
+    items: dto.data.map(toCompletionGroup),
+    kind: toGroupKind(dto.meta.kind),
+    page: dto.meta.page,
+    pageSize: dto.meta.page_size,
+    totalPages: dto.meta.total_pages,
+    totals: { municipality: totals('municipality'), vehicle: totals('vehicle') },
+    ungrouped: dto.meta.ungrouped ?? {},
+  };
+};
+
+export const toMunicipalityDistanceBody = (scope: MunicipalityDistanceScope): MunicipalityDistanceBodyDto => ({
+  municipalities: scope.items.map((item) => ({ municipality_code: item.municipalityCode, distance_km: item.distanceKm })),
+  ...(scope.importFileId ? { import_file_id: scope.importFileId } : {}),
+});
+
+export const toMunicipalityPreview = (dto: MunicipalityPreviewDto): MunicipalityPreview => ({
+  token: dto.token,
+  expiresAt: dto.expires_at,
+  cap: dto.cap,
+  perMunicipality: dto.per_municipality.map((row) => ({
+    municipalityCode: row.municipality_code,
+    label: row.label,
+    distanceKm: decimal(row.distance_km),
+    affected: row.affected,
+    wouldCalculate: row.would_calculate,
+    wouldRemainPending: row.would_remain_pending,
+    held: row.held,
+    skippedIncompatible: row.skipped_incompatible,
+  })),
+  totals: {
+    affected: dto.totals.affected,
+    wouldCalculate: dto.totals.would_calculate,
+    wouldRemainPending: dto.totals.would_remain_pending,
+    held: dto.totals.held,
+    skippedIncompatible: dto.totals.skipped_incompatible,
+    expectedKgCo2: decimal(dto.totals.expected_kg_co2) ?? 0,
+  },
+});
+
+export const toMunicipalityApplyResult = (dto: MunicipalityApplyDto): MunicipalityApplyResult => ({
+  applied: dto.applied,
+  alreadyCompleted: dto.already_completed,
+  nowCalculated: dto.now_calculated,
+  stillPending: dto.still_pending,
+  held: dto.held,
+  skippedIncompatible: dto.skipped_incompatible,
+  perMunicipality: (dto.per_municipality ?? []).map((row) => ({ municipalityCode: row.municipality_code, label: row.label, applied: row.applied, nowCalculated: row.now_calculated, stillPending: row.still_pending, held: row.held })),
+});
+
+export const toVehicleCompletionBody = (input: VehicleCompletionInput): VehicleCompletionBodyDto => ({
+  vehicle_id: input.vehicleId,
+  ...(input.fuelType ? { fuel_type: input.fuelType } : {}),
+  ...(input.configurationCode ? { configuration_code: input.configurationCode } : {}),
+  confirm_structural: input.confirmStructural,
+});
+
+export const toVehicleCompletionResult = (dto: VehicleCompletionDto): VehicleCompletionResult => ({
+  changed: dto.changed === true,
+  plate: dto.plate ?? null,
+  reevaluated: dto.reevaluated,
+  stillPending: dto.still_pending,
+  estimation: dto.estimation ? { mode: dto.estimation.mode && ESTIMATION_MODES.includes(dto.estimation.mode) ? (dto.estimation.mode as EstimationMode) : null, applied: dto.estimation.applied ?? 0, canEstimate: dto.estimation.can_estimate === true } : null,
 });

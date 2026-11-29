@@ -23,6 +23,12 @@ export interface MeResponseDto {
   readonly global_roles: readonly RoleReferenceDto[];
   readonly memberships: readonly MembershipContextDto[];
   readonly session_expires_at?: string | null;
+  readonly session_refreshable?: boolean;
+}
+
+/** Cuerpo de `POST /auth/refresh`: solo la nueva caducidad (ningún token viaja al navegador). */
+export interface RefreshSessionResponseDto {
+  readonly session_expires_at: string;
 }
 
 export interface LoginRequestDto {

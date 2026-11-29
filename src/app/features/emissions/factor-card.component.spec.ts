@@ -149,7 +149,7 @@ describe('FactorCardComponent', () => {
     expect(css).toMatch(/\.pump[^{]*\{[^}]*justify-self:\s*center[^}]*font-size:\s*var\(--block-h\)/);
     expect(css).toMatch(/\.main[^{]*\{[^}]*justify-self:\s*center[^}]*min-height:\s*var\(--block-h\)[^}]*text-align:\s*center/);
     expect(css).toMatch(/\.hero[^{]*::?before[^{]*\{[^}]*border-left:\s*1px dashed/);
-    expect(css).toMatch(/@media \(max-width: 1199px\)[^@]*\.hero[^{]*\{[^}]*grid-template-columns:\s*1fr/);
+    expect(css).toMatch(/@container factor \(max-width: 419px\)[^@]*\.hero[^{]*\{[^}]*grid-template-columns:\s*1fr/);
     expect(icon.tagName.toLowerCase()).toBe('app-glyph');
     expect(icon.getAttribute('name')).toBe('pump');
     expect(main.classList).toContain('main');

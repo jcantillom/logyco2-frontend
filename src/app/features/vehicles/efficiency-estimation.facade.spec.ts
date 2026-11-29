@@ -6,9 +6,9 @@ import { SETTINGS_URL, settingsDto } from '../../../testing/vehicle-efficiency';
 import { EFFICIENCY_URL, ESTIMATE_APPLY_URL, ESTIMATE_PREVIEW_URL, apiError, appliedDto, estimateApplyDto, estimatePreviewDto, suggestionView, viewDto } from '../../../testing/vehicle-efficiency';
 import { pagedBody, vehicleDto, VEHICLES_ORG_URL } from '../../../testing/vehicles';
 import { SessionStore } from '../../core/auth/session.store';
-import { OrganizationContext } from '../../core/org/organization-context';
 import { VehicleEfficiencyFacade } from './vehicle-efficiency.facade';
 import { EfficiencyEstimationFacade } from './efficiency-estimation.facade';
+import { switchCompany } from '../../../testing/switch-company';
 
 describe('EfficiencyEstimationFacade', () => {
   let facade: EfficiencyEstimationFacade;
@@ -249,7 +249,7 @@ describe('EfficiencyEstimationFacade', () => {
     setup();
     facade.show();
     previewCall().flush({ data: estimatePreviewDto() });
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
     TestBed.flushEffects();
     expect(facade.preview()).toBeNull();
     expect(facade.open()).toBeFalse();

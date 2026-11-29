@@ -21,6 +21,7 @@ const GLOBAL_ROLE_PERMISSIONS: Readonly<Record<string, readonly PermissionCode[]
     'users:read',
     'catalogs:manage',
     'sector_reports:read',
+    'bi:manage',
   ],
 };
 
@@ -38,6 +39,10 @@ const ORGANIZATION_ROLE_PERMISSIONS: Readonly<Record<string, readonly Permission
     'reports:read',
     'reports:download',
     'sector_reports:read',
+    'bi:read',
+    'reduction_plans:read',
+    'reduction_plans:manage',
+    'reduction_plans:approve',
   ],
   ORG_ANALYST: [
     'organizations:read',
@@ -47,8 +52,11 @@ const ORGANIZATION_ROLE_PERMISSIONS: Readonly<Record<string, readonly Permission
     'reports:read',
     'reports:download',
     'sector_reports:read',
+    'bi:read',
+    'reduction_plans:read',
+    'reduction_plans:manage',
   ],
-  ORG_VIEWER: ['organizations:read', 'vehicles:read', 'indicators:read', 'reports:read', 'sector_reports:read'],
+  ORG_VIEWER: ['organizations:read', 'vehicles:read', 'indicators:read', 'reports:read', 'sector_reports:read', 'bi:read', 'reduction_plans:read'],
   GUILD_VIEWER: ['sector_reports:read'],
 };
 

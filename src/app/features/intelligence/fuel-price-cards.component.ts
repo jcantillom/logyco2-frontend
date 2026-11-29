@@ -12,8 +12,10 @@ const FUEL_CARD_STYLES = `
       .fp-ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
       .fp-card strong { font-size: 0.82rem; color: var(--c-head); }
       .fp-value { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; color: var(--c-head); }
-      .fp-value small { font-size: 0.72rem; font-weight: 600; color: var(--c-mu); letter-spacing: 0; }
-      .fp-meta, .fp-src { font-size: 0.72rem; color: var(--c-mu); overflow-wrap: anywhere; }
+      .fp-value small { font-size: max(var(--fs-floor, 0rem), 0.72rem); font-weight: 600; color: var(--c-mu); letter-spacing: 0; }
+      .fp-meta, .fp-src { font-size: max(var(--fs-floor, 0rem), 0.72rem); color: var(--c-mu); overflow-wrap: anywhere; }
+      /* Enlace de la fuente: zona de toque de 24 px sin sumar alto a la tarjeta (el margen negativo compensa el mínimo). */
+      a.fp-src { display: inline-flex; align-items: center; align-self: flex-start; min-height: 24px; margin-block: -5px; }
       .fp-chg { font-size: 0.78rem; font-weight: 700; color: var(--c-text2); }
       .fp-chg.down { color: var(--c-accent); } .fp-chg.up { color: var(--c-bad); }
       .fp-grid.compact { gap: 10px; } .fp-grid.compact .fp-card { padding: 6px 12px; gap: 1px; } .fp-grid.compact .fp-ico { width: 28px; height: 28px; } .fp-grid.compact .fp-ico svg { width: 16px; height: 16px; } .fp-grid.compact .fp-value { font-size: 1.25rem; }

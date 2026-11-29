@@ -65,17 +65,25 @@ describe('CompanyPlaceChoicesComponent: lugares de tu empresa', () => {
     expect(text('[data-testid="place-choices-counter"]')).toBe('0 de 1.000 lugares elegidos');
   });
 
-  it('«Deshacer» pide confirmar con el alcance de toda la empresa y no envía nada si se cancela', async () => {
+  it('«Quitar selección» pide confirmar con el alcance de toda la empresa y no envía nada si se cancela', async () => {
     render([choiceDto()]);
     q('[data-testid="choice-undo"]')!.click();
     const pending = TestBed.inject(ConfirmService).pending()!;
 
     expect(pending.message).toContain('para toda tu empresa');
     expect(pending.message).toContain('volverán a quedar sin municipio');
-    expect(pending.confirmLabel).toBe('Deshacer');
+    expect(pending.confirmLabel).toBe('Quitar selección');
     expect(pending.danger).toBeTrue();
     await answer(false);
     http.expectNone(`${LIST}/ch-1`);
+  });
+
+  it('rotula la acción «Quitar selección» (nunca «Deshacer») y explica qué hace', () => {
+    render([choiceDto()]);
+
+    expect(text('[data-testid="choice-undo"]')).toBe('Quitar selección');
+    expect(el().textContent).not.toContain('Deshacer');
+    expect(text('[data-testid="place-choices-explain"]')).toContain('vuelve a quedar sin municipio');
   });
 
   it('al confirmar hace DELETE, cuenta el resultado con las cifras del servidor y vuelve a leer la lista', async () => {
@@ -116,22 +124,22 @@ describe('CompanyPlaceChoicesComponent: lugares de tu empresa', () => {
     expect(text('[data-testid="choices-error"]')).toContain('ya no existe');
   });
 
-  it('pagina de a 6 sin scroll interno', () => {
-    render(Array.from({ length: 8 }, (_, i) => choiceDto({ id: `ch-${i}`, place_text: `LUGAR ${i}` })));
+  it('pagina de a 3 sin scroll interno', () => {
+    render(Array.from({ length: 6 }, (_, i) => choiceDto({ id: `ch-${i}`, place_text: `LUGAR ${i}` })));
 
-    expect(qa('ul.choices > li').length).toBe(6);
+    expect(qa('ul.choices > li').length).toBe(3);
     expect(text('nav.pg [role="status"]')).toBe('Página 1 de 2');
     q('[data-testid="choices-next"]')!.click();
     fixture.detectChanges();
 
-    expect(qa('ul.choices > li').length).toBe(2);
+    expect(qa('ul.choices > li').length).toBe(3);
     expect(q<HTMLButtonElement>('[data-testid="choices-next"]')!.disabled).toBeTrue();
   });
 
-  it('a11y: cada «Deshacer» nombra su lugar y la región de resultados es aria-live', () => {
+  it('a11y: cada «Quitar selección» nombra su lugar y la región de resultados es aria-live', () => {
     render([choiceDto()]);
 
-    expect(q('[data-testid="choice-undo"]')!.getAttribute('aria-label')).toBe('Deshacer la elección de SAN PEDRO, ANTIOQUIA');
+    expect(q('[data-testid="choice-undo"]')!.getAttribute('aria-label')).toBe('Quitar la selección de SAN PEDRO, ANTIOQUIA');
     expect(q('[aria-live="polite"]')).not.toBeNull();
   });
 

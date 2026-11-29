@@ -7,7 +7,7 @@ describe('notifications.mappers', () => {
 
     expect(item.kind).toBe('POSSIBLE_DUPLICATES');
     expect(item.title).toBe('Posibles operaciones repetidas por revisar');
-    expect(item.payload.importId).toBe('imp-7');
+    expect(item.payload).toEqual(jasmine.objectContaining({ importId: 'imp-7' }));
   });
 
   it('los avisos de vehículos siguen igual y un tipo desconocido se trata como cambios de vehículos', () => {
@@ -34,8 +34,8 @@ describe('notifications.mappers', () => {
     const manual = toNotification(notificationDto({ kind: 'POSSIBLE_DUPLICATES', payload: { import_id: 'imp-m', new: 0, changed: 0, possible_duplicates: 1, import_kind: 'MANUAL' } }));
     const file = toNotification(notificationDto({ kind: 'POSSIBLE_DUPLICATES', payload: { import_id: 'imp-f', new: 0, changed: 0, possible_duplicates: 1 } }));
 
-    expect(manual.payload.importKind).toBe('MANUAL');
-    expect(file.payload.importKind).toBeNull();
+    expect(manual.payload).toEqual(jasmine.objectContaining({ importKind: 'MANUAL' }));
+    expect(file.payload).toEqual(jasmine.objectContaining({ importKind: null }));
   });
 
   it('EFFICIENCY_ESTIMATED: el payload trae los viajes estimados y los pendientes (0 si faltan) y no se confunde con un aviso de vehículos', () => {
@@ -46,5 +46,16 @@ describe('notifications.mappers', () => {
     expect(item.title).toBe('Viajes calculados con rendimiento estimado');
     expect(item.payload).toEqual({ importId: 'imp-1', importKind: null, estimatedTrips: 30, pendingTrips: 4 });
     expect(bare.payload).toEqual({ importId: 'imp-1', importKind: null, estimatedTrips: 0, pendingTrips: 0 });
+  });
+
+  it('PENDING_TRIPS: el payload trae los pendientes, los días y la vista; no trae carga y no se confunde con un aviso de vehículos', () => {
+    const item = toNotification(notificationDto({ kind: 'PENDING_TRIPS', title: 'Viajes por completar', body: 'Tiene 12 viajes pendientes desde hace más de 3 días.', payload: { pending_trips: 12, days: 3, view: 'pending' } }));
+    const bare = toNotification(notificationDto({ kind: 'PENDING_TRIPS', payload: {} }));
+
+    expect(item.kind).toBe('PENDING_TRIPS');
+    expect(item.title).toBe('Viajes por completar');
+    expect(item.body).toBe('Tiene 12 viajes pendientes desde hace más de 3 días.');
+    expect(item.payload).toEqual({ pendingTrips: 12, days: 3, view: 'pending' });
+    expect(bare.payload).toEqual({ pendingTrips: 0, days: 0, view: 'pending' });
   });
 });

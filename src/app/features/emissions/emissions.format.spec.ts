@@ -1,4 +1,5 @@
-import { decodeCode, axlesLabel, factorValue, formatFixed2, formatReceived, pbvMax, safeHttpUrl, unitLabel, volumeTitle } from './emissions.format';
+import { decodeCode, axlesLabel, factorValue, formatFixed2, formatReceived, pbvMax, safeHttpUrl, volumeTitle } from './emissions.format';
+import { unitLabel } from '../../shared/ui/footprint.format';
 import { MAX_DISTANCE_KM, parseDecimal, positiveDecimal } from './emissions.validators';
 import { FormControl } from '@angular/forms';
 import { toEmissionFactor } from '../../infrastructure/mappers/emissions.mappers';
@@ -31,6 +32,16 @@ describe('formato y validación de la guía de emisiones', () => {
     expect(axlesLabel({ truckAxles: 3, trailerAxles: 3, totalAxles: 6 })).toBe('6 ejes (3 + 3)');
     expect(axlesLabel({ truckAxles: 2, trailerAxles: 0, totalAxles: 2 })).toBe('2 ejes');
     expect(axlesLabel({ truckAxles: 0, trailerAxles: 1, totalAxles: 1 })).toBe('1 eje');
+  });
+
+  it('C1 (código operativo sin ejes en la fuente) se rotula «Sin dato», sin inventar ejes, y se mapea como no reglamentario', () => {
+    const c1 = toFreightVehicle(vehicleDto({ code: 'C1', designation: '1', short_name: 'Camioneta', truck_axles: null, total_axles: null, truck_axle_groups: [], gross_weight_kg: null, tolerance_kg: null, verified: false, regulatory: false }));
+
+    expect(axlesLabel(c1)).toBe('Sin dato');
+    expect(c1.regulatory).toBe(false);
+    expect(c1.truckAxleGroups).toEqual([]);
+    expect(pbvMax(c1)).toBeNull();
+    expect(toFreightVehicle(vehicleDto()).regulatory).toBe(true);
   });
 
   it('el valor del factor solo se muestra en los estados que lo permiten', () => {

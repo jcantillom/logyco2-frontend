@@ -1,7 +1,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ORG_ENVIA } from '../../../testing/builders';
-import { COMPLETIONS_URL, bulkApplyDto, bulkPreviewDto, completionOutDto, completionPlateDto, completionPlatesBody, completionStateDto, completionUrl, operationTripDto, operationsPageBody, pendingTripDetailDto, tripDetailDto } from '../../../testing/operations';
+import { COMPLETIONS_URL, bulkApplyDto, bulkPreviewDto, completionOutDto, completionPlateDto, completionPlatesBody, completionStateDto, completionUrl, distanceCompletionStateDto, operationTripDto, operationsPageBody, pendingTripDetailDto, tripDetailDto } from '../../../testing/operations';
 import { provideTestApp } from '../../../testing/providers';
 import { AppError } from '../../core/errors/app-error';
 import { toAppError } from '../../core/errors/http-error-mapper';
@@ -67,6 +67,27 @@ describe('HttpOperationsRepository: completar viajes pendientes', () => {
       distance_km: '300',
     });
     expect(toCompletionBody({ expectedVersion: 2, values: { 'consumption.unit': 'gal' } })).toEqual({ expected_version: 2, consumption: { unit: 'gal' } });
+  });
+
+  it('la procedencia de la distancia solo viaja junto con distance_km (sin él el servidor responde 422)', () => {
+    expect(toCompletionBody({ expectedVersion: 1, values: { distance_km: '12,5', distance_source: 'ODOMETER' } })).toEqual({ expected_version: 1, distance_km: '12,5', distance_source: 'ODOMETER' });
+    expect(toCompletionBody({ expectedVersion: 1, values: { distance_source: 'ODOMETER' } })).toEqual({ expected_version: 1 });
+    expect(toCompletionBody({ expectedVersion: 1, values: { distance_km: ' ', distance_source: 'USER', fuel_type: 'DIESEL' } })).toEqual({ expected_version: 1, fuel_type: 'DIESEL' });
+  });
+
+  it('GET .../completion lee source_options de distance_km y deja null en los demás datos', () => {
+    let state: CompletionState | null = null;
+
+    repository.completionState(ORG_ENVIA.id, 'trip-1').subscribe((s) => (state = s));
+    http.expectOne(completionUrl('trip-1')).flush({ data: distanceCompletionStateDto(), meta: {} });
+
+    expect(state!.fields[0].sourceOptions).toEqual([{ value: 'USER', label: 'Declarada' }, { value: 'ODOMETER', label: 'Odómetro' }]);
+    expect(state!.reasonLabel).toBe('Falta la distancia del viaje (mismo municipio)');
+
+    repository.completionState(ORG_ENVIA.id, 'trip-2').subscribe((s) => (state = s));
+    http.expectOne(completionUrl('trip-2')).flush({ data: completionStateDto(), meta: {} });
+
+    expect(state!.fields.map((f) => f.sourceOptions)).toEqual([null, null]);
   });
 
   it('la respuesta del guardado trae el viaje de dominio (corregido, declarado) y el resultado del servidor', () => {

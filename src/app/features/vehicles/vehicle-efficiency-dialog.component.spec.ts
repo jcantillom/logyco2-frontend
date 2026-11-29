@@ -97,6 +97,14 @@ describe('VehicleEfficiencyDialogComponent', () => {
     expect(testId<HTMLSelectElement>('efficiency-unit')!.value).toBe('km/m3');
   });
 
+  it('con gas natural la unidad se rotula «km/m³» en el selector y en el valor vigente, sin «km/gal»', () => {
+    render({ view: viewDto({ compatible_units: ['km/m3'], fuel_type: 'NATURAL_GAS' }, [recordDto({ unit: 'km/m3' })]) });
+
+    expect(qa('#eff-unit option').map((o) => o.textContent?.trim())).toContain('km/m³');
+    expect(text('[data-testid="efficiency-current"]')).toContain('km/m³');
+    expect(text('[data-testid="efficiency-current"]')).not.toContain('km/gal');
+  });
+
   it('sin rendimiento vigente dice «Sin rendimiento» y la unidad se elige a mano cuando hay varias', () => {
     render({ view: viewDto({ current: null }, []) });
 

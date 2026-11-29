@@ -11,6 +11,13 @@ describe('imports.mappers', () => {
     });
   });
 
+  it('toImportSummary mapea el resultado real (outcome) y lo omite si no viene', () => {
+    const outcome = { calculated: 7, reference_estimated: 5, pending: 2, blocked: 1, held: 1, duplicate: 2 };
+
+    expect(toImportSummary(importSummaryDto({ outcome })).outcome).toEqual({ calculated: 7, referenceEstimated: 5, pending: 2, blocked: 1, held: 1, duplicate: 2 });
+    expect(toImportSummary(importSummaryDto({ outcome: null })).outcome).toBeUndefined();
+  });
+
   it('sin cifra, sin formato o sin total los conserva nulos', () => {
     const summary = toImportSummary(importSummaryDto({ headline: null, format: null, rows_total: null, finished_at: null, created_by_name: null, status: 'RUNNING', phase: 'READING' }));
 

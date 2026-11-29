@@ -52,7 +52,7 @@ describe('ImportPlacesComponent: lugares por confirmar', () => {
     expect(text('[data-testid="place-san pedro antioquia"]')).toContain('Puede ser más de un municipio');
     expect(text('[data-testid="place-san pedro antioquia"]')).toContain('102 viajes');
     expect(text('[data-testid="places-scope"]')).toContain('toda tu empresa');
-    expect(text('[data-testid="places-scope"]')).toContain('deshacerlo');
+    expect(text('[data-testid="places-scope"]')).toContain('quitar la selección en Configuración');
   });
 
   it('sin imports:create es solo informativo: ni botón ni selector', () => {

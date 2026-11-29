@@ -30,7 +30,7 @@ export function buildCrumbs(root: ActivatedRouteSnapshot): Crumb[] {
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
-    'ol { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; font-size: 0.88rem; color: var(--c-mu); } li + li::before { content: "/"; margin-right: 6px; color: var(--c-gray-400); } a { color: var(--c-mu); } [aria-current] { color: var(--c-head); font-weight: 700; }',
+    'ol { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; font-size: 0.88rem; color: var(--c-mu); } li + li::before { content: "/"; margin-right: 6px; color: var(--c-gray-400); } a { display: inline-flex; align-items: center; min-height: 24px; margin-block: -2px; color: var(--c-mu); } [aria-current] { color: var(--c-head); font-weight: 700; }',
   ],
   template: `
     <nav aria-label="Ruta de navegación">

@@ -9,9 +9,10 @@ import { NewVehicle, Vehicle, VehicleChanges, VehicleDetail, VehicleFilter, Vehi
 import { EmissionsRepository } from '../../domain/repositories/emissions.repositories';
 import { VehiclesRepository } from '../../domain/repositories/vehicles.repositories';
 import { VehicleInventory } from './vehicle-inventory';
+import { DEFAULT_ROWS } from './vehicle-inventory.fit';
 
-/** Registros por página de la tabla. */
-export const VEHICLES_PAGE_SIZE = 10;
+/** Registros por página de la tabla cuando la pantalla no mide su alto disponible. */
+export const VEHICLES_PAGE_SIZE = DEFAULT_ROWS;
 
 /**
  * Inventario de vehículos de la empresa activa. Todo lo que muestra lo entrega el servidor; el catálogo de configuraciones sale de la guía
@@ -31,6 +32,8 @@ export class VehiclesFacade implements VehicleInventory {
 
   readonly filter = signal<VehicleFilter>({});
   readonly page = signal(1);
+  /** Registros por página: la pantalla lo ajusta al alto disponible (ver `setPageSize`). */
+  readonly pageSize = signal(VEHICLES_PAGE_SIZE);
 
   constructor() {
     this.registry.track({
@@ -62,7 +65,16 @@ export class VehiclesFacade implements VehicleInventory {
 
     if (options.page !== undefined) this.page.set(options.page);
 
-    this.list.load(this.repository.list(id, { page: this.page(), pageSize: VEHICLES_PAGE_SIZE }, this.filter()), { keepData: true });
+    this.list.load(this.repository.list(id, { page: this.page(), pageSize: this.pageSize() }, this.filter()), { keepData: true });
+  }
+
+  /** Cambia cuántas filas caben en la pantalla; si cambió y ya hay una lista pedida, vuelve a la primera página con el nuevo tamaño. */
+  setPageSize(size: number): void {
+    if (size === this.pageSize()) return;
+
+    this.pageSize.set(size);
+
+    if (this.list.status() !== 'idle') this.loadList({ page: 1 });
   }
 
   loadDetail(vehicleId: string): void {

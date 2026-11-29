@@ -114,18 +114,17 @@ Usado por: `guestGuard`, `homeGuard`, `workspaceGuard` y `LoginComponent`.
 - `ContextResetRegistry`: `track<R extends Resettable>(item: R): R` (añade a un `Set`, devuelve el mismo objeto) y `resetAll(): void`. Los items **nunca se eliminan** del set (viven mientras viva el root injector; los facades son singletons).
 
 ### `organization-context.ts` — `OrganizationContext`
-Inyecta `SessionStore`, `ContextResetRegistry`. Estado: `selectedId`, `lostAccess: Set<string>` (privados).
+Inyecta `SessionStore`, `ContextResetRegistry`. Estado: `lostAccess: Set<string>` (privado); la empresa activa es la primera (única) membresía.
 
 | Miembro | Descripción |
 |---|---|
 | `memberships` | `Signal<readonly Membership[]>` de `session.user().memberships` |
-| `activeMembership` | la seleccionada o, si no, la primera |
+| `activeMembership` | la primera (única) membresía; una persona pertenece a una sola empresa |
 | `activeOrganizationId` | `string \| null` |
 | `hasOrganizations` | `boolean` |
 | `activeAccessLost` | `true` si el backend negó acceso a la org activa (marcado por `errorInterceptor`) |
-| `select(id): boolean` | cambia org si existe y es distinta → `registry.resetAll()`; devuelve si cambió |
 | `markAccessLost(id)` | añade id al set |
-| `clear()` | resetea selección, accesos perdidos y llama `resetAll()` |
+| `clear()` | resetea accesos perdidos y llama `resetAll()` |
 
 Función exportada `reloadOnContextChange(load: () => void): void` — **debe llamarse en contexto de inyección** (constructor): `effect` que lee `activeOrganizationId()` y ejecuta `untracked(load)` (carga inicial + cada cambio). Usado por `dashboard`, `users`, `company-profile`, `company-links` y `ShellComponent` (y definido en `organization-context.ts`).
 

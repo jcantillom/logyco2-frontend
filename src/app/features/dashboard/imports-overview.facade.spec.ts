@@ -4,8 +4,8 @@ import { buildUser, membership, ORG_COORDINADORA, ORG_ENVIA } from '../../../tes
 import { importCountsDto, importPeriodDto } from '../../../testing/imports';
 import { provideTestApp, signInAs } from '../../../testing/providers';
 import { SessionStore } from '../../core/auth/session.store';
-import { OrganizationContext } from '../../core/org/organization-context';
 import { ImportsOverviewFacade } from './imports-overview.facade';
+import { switchCompany } from '../../../testing/switch-company';
 
 describe('ImportsOverviewFacade', () => {
   const URL = `http://api.test/api/v1/organizations/${ORG_ENVIA.id}/imports`;
@@ -107,7 +107,7 @@ describe('ImportsOverviewFacade', () => {
     facade.select({ from: '2026-01-05', to: '2026-03-28' });
     countsRequest().flush({ data: importCountsDto() });
 
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
 
     expect(facade.selection()).toBe('ALL');
     expect(facade.periods.data()).toBeNull();

@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { buildUser, membership, ORG_COORDINADORA, ORG_ENVIA } from '../../../testing/builders';
-import { OrganizationContext } from '../org/organization-context';
 import { AccessPolicy } from './access-policy';
 import { SessionStore } from './session.store';
+import { switchCompany } from '../../../testing/switch-company';
 
 describe('AccessPolicy (pistas de interfaz, no autorización)', () => {
   let session: SessionStore;
@@ -67,9 +67,37 @@ describe('AccessPolicy (pistas de interfaz, no autorización)', () => {
     signIn({ memberships: [membership(ORG_ENVIA, ['ORG_ADMIN']), membership(ORG_COORDINADORA, ['ORG_VIEWER'])] });
     expect(policy.can('imports:create')).toBeTrue();
 
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
 
     expect(policy.can('imports:create')).toBeFalse();
+  });
+
+  it('bi:read lo tienen ORG_ADMIN, ORG_ANALYST y ORG_VIEWER; bi:manage solo SUPER_ADMIN (global); ningún rol de empresa ni GUILD_VIEWER', () => {
+    const cases: [string, boolean, boolean][] = [['ORG_ADMIN', true, false], ['ORG_ANALYST', true, false], ['ORG_VIEWER', true, false], ['GUILD_VIEWER', false, false]];
+
+    for (const [role, read, manage] of cases) {
+      signIn({ memberships: [membership(ORG_ENVIA, [role])] });
+      expect(policy.can('bi:read')).withContext(role).toBe(read);
+      expect(policy.can('bi:manage')).withContext(role).toBe(manage);
+    }
+
+    signIn({ globalRoles: [{ code: 'SUPER_ADMIN', name: 'x' }], memberships: [] });
+    expect(policy.can('bi:read')).toBeFalse();
+    expect(policy.can('bi:manage')).toBeTrue();
+  });
+
+  it('reduction_plans: read lo tienen los tres roles de empresa; manage ORG_ADMIN y ORG_ANALYST; approve solo ORG_ADMIN; GUILD_VIEWER y SUPER_ADMIN ninguno', () => {
+    const cases: [string, boolean, boolean, boolean][] = [['ORG_ADMIN', true, true, true], ['ORG_ANALYST', true, true, false], ['ORG_VIEWER', true, false, false], ['GUILD_VIEWER', false, false, false]];
+
+    for (const [role, read, manage, approve] of cases) {
+      signIn({ memberships: [membership(ORG_ENVIA, [role])] });
+      expect(policy.can('reduction_plans:read')).withContext(role).toBe(read);
+      expect(policy.can('reduction_plans:manage')).withContext(role).toBe(manage);
+      expect(policy.can('reduction_plans:approve')).withContext(role).toBe(approve);
+    }
+
+    signIn({ globalRoles: [{ code: 'SUPER_ADMIN', name: 'x' }], memberships: [] });
+    expect(policy.canAny(['reduction_plans:read', 'reduction_plans:manage', 'reduction_plans:approve'])).toBeFalse();
   });
 
   it('sin sesión no hay permisos; una lista vacía no restringe', () => {

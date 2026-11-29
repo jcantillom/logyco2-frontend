@@ -53,7 +53,7 @@ describe('«Cálculo de emisiones» en el espacio de empresa', () => {
       harness.detectChanges();
 
       expect(TestBed.inject(Router).url).toBe('/calculo-emisiones');
-      expect((harness.routeNativeElement as HTMLElement).querySelector('h1')!.textContent).toBe('Guía de cálculo y vehículos de carga');
+      expect((harness.routeNativeElement as HTMLElement).querySelector('h1')!.textContent).toBe('Cálculo de emisiones');
     });
 
     it('ORG_ANALYST, ORG_VIEWER y GUILD_VIEWER terminan en «acceso denegado» con la URL directa', async () => {

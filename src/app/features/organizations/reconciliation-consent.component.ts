@@ -9,6 +9,7 @@ import { ConsentChange, ReconciliationLink } from '../../domain/models/reconcili
 import { PagerComponent } from '../../shared/ui/pager.component';
 import { ResourceStateComponent } from '../../shared/ui/resource-state.component';
 import { ReconciliationLinksFacade } from './reconciliation-links.facade';
+import { SharedOperationsFacade } from './shared-operations.facade';
 
 export const CONSENT_PAGE_SIZES: readonly number[] = [5, 10];
 
@@ -18,7 +19,7 @@ export function rescanMessage(candidatesCreated: number, completed: boolean): st
 
   if (candidatesCreated === 0) return 'Por ahora no encontramos viajes en común con esta empresa.';
 
-  return `Encontramos ${candidatesCreated} ${candidatesCreated === 1 ? 'posible viaje compartido' : 'posibles viajes compartidos'}. Revísalos en Calidad de datos → Operaciones compartidas.`;
+  return `Encontramos ${candidatesCreated} ${candidatesCreated === 1 ? 'posible viaje compartido' : 'posibles viajes compartidos'}. Revísalos en la pestaña «Operaciones compartidas» de esta página.`;
 }
 
 /**
@@ -132,6 +133,7 @@ export class ReconciliationConsentComponent {
   private readonly access = inject(AccessPolicy);
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
+  private readonly shared = inject(SharedOperationsFacade);
 
   protected readonly sizes = CONSENT_PAGE_SIZES;
   protected readonly page = signal(1);
@@ -220,7 +222,12 @@ export class ReconciliationConsentComponent {
   /** Tras permitir buscar, el servidor recomienda lanzar la búsqueda: se lanza y se cuenta el resultado tal cual. */
   private rescan(link: ReconciliationLink): void {
     this.facade.rescan(link.relationshipId).subscribe({
-      next: (result) => this.toast.success(`Permiso guardado. ${rescanMessage(result.candidatesCreated, result.completed)}`),
+      next: (result) => {
+        this.toast.success(`Permiso guardado. ${rescanMessage(result.candidatesCreated, result.completed)}`);
+
+        // La pestaña «Operaciones compartidas» aparece al haber candidatos: se vuelve a pedir la lista para que los muestre.
+        if (result.candidatesCreated > 0 && this.access.can('imports:create')) this.shared.load({ background: true });
+      },
       error: (error: unknown) => this.toast.error(`El permiso quedó guardado, pero no se pudo iniciar la búsqueda: ${toAppError(error).message}`),
     });
   }

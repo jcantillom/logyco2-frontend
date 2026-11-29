@@ -8,6 +8,7 @@ import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { VehicleDiagramComponent } from '../../shared/ui/vehicle-diagram/vehicle-diagram.component';
 import { VehicleInventory } from './vehicle-inventory';
 import { VehiclesFacade } from './vehicles.facade';
+import { UNRECOGNIZED_CONFIGURATION_HINT, isUnrecognizedConfiguration, vehicleTypeLabel } from './vehicles.display';
 import { OWNERSHIP_LABELS, SOURCE_LABELS, STATUS_LABELS, changeValue, eventLabel, fieldLabel, fuelLabel } from './vehicles.labels';
 
 /** Panel de consulta de un vehículo: identificación, dibujo de su configuración, características e historial. */
@@ -30,7 +31,7 @@ import { OWNERSHIP_LABELS, SOURCE_LABELS, STATUS_LABELS, changeValue, eventLabel
       .stage svg.placeholder { width: min(260px, 70%); height: auto; fill: none; stroke: color-mix(in srgb, var(--c-head) 40%, var(--c-sf)); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
       .stage strong { color: var(--c-head); font-size: 0.95rem; }
       .stage span { color: var(--c-mu); font-size: 0.82rem; }
-      h3 { margin: 0 0 8px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c-accent); }
+      h3 { margin: 0 0 8px; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c-accent); }
       dl.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; margin: 0; }
       dl.facts div { min-width: 0; }
       dl.facts dt { font-size: 0.78rem; color: var(--c-mu); }
@@ -81,8 +82,8 @@ import { OWNERSHIP_LABELS, SOURCE_LABELS, STATUS_LABELS, changeValue, eventLabel
             <dl class="facts">
               <div><dt>Placa</dt><dd>{{ d.plate }}<small>Como llegó: {{ d.plateOriginal }}</small></dd></div>
               <div><dt>País</dt><dd>{{ d.country }}</dd></div>
-              <div><dt>Configuración</dt><dd>{{ d.configurationCode ?? '—' }}</dd></div>
-              <div><dt>Tipo</dt><dd>{{ d.vehicleType ?? '—' }}</dd></div>
+              <div><dt>Configuración</dt><dd>{{ d.configurationCode ?? '—' }}@if (unrecognized(d)) { <small data-testid="config-unrecognized">{{ unrecognizedHint }}</small> }</dd></div>
+              <div><dt>Tipo</dt><dd data-testid="vehicle-type">{{ typeText(d) }}</dd></div>
               <div><dt>Combustible</dt><dd>{{ fuelText(d.fuelType) }}</dd></div>
               <div><dt>Modelo</dt><dd>{{ d.modelYear ?? '—' }}</dd></div>
               <div><dt>Tecnología</dt><dd data-testid="vehicle-technology">{{ d.technology ?? '—' }} @if (d.technologyOriginal && d.technologyOriginal !== d.technology) { <small>Como llegó: {{ d.technologyOriginal }}</small> }</dd></div>
@@ -171,6 +172,8 @@ export class VehicleDetailComponent {
   /** Con configuración, mientras el catálogo no responde no se sabe aún si hay dibujo. */
   protected readonly catalogPending = computed(() => !!this.detail()?.configurationCode && ['idle', 'loading'].includes(this.inv().catalog.status()));
 
+  protected readonly unrecognized = isUnrecognizedConfiguration;
+  protected readonly unrecognizedHint = UNRECOGNIZED_CONFIGURATION_HINT;
   protected readonly eventText = eventLabel;
   protected readonly fieldText = fieldLabel;
 
@@ -191,6 +194,10 @@ export class VehicleDetailComponent {
   protected load(id = this.vehicle().id): void {
     this.inv().loadDetail(id);
     if (this.inv().catalog.status() === 'idle') this.inv().loadCatalog();
+  }
+
+  protected typeText(d: VehicleDetail): string {
+    return vehicleTypeLabel(d, this.inv().catalog.data()?.items);
   }
 
   /** Valor de un campo del historial: combustible, propiedad y estado se traducen. */

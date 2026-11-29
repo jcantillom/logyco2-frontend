@@ -103,6 +103,18 @@ export function toImportSummary(dto: ImportSummaryDto): ImportSummary {
           pending: dto.headline.pending,
         }
       : null,
+    ...(dto.outcome
+      ? {
+          outcome: {
+            calculated: dto.outcome.calculated,
+            referenceEstimated: dto.outcome.reference_estimated,
+            pending: dto.outcome.pending,
+            blocked: dto.outcome.blocked,
+            held: dto.outcome.held,
+            duplicate: dto.outcome.duplicate,
+          },
+        }
+      : {}),
     ...(dto.vehicles_detected
       ? {
           vehiclesDetected: {

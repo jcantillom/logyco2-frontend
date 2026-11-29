@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, viewC
 import { ResourceStateComponent } from '../../shared/ui/resource-state.component';
 import { CardHeadComponent } from './card-head.component';
 import { EmissionsFacade } from './emissions.facade';
-import { FACTOR_STATUS, factorValue, shortFuelName, unitLabel } from './emissions.format';
+import { FACTOR_STATUS, factorValue, shortFuelName } from './emissions.format';
+import { unitLabel } from '../../shared/ui/footprint.format';
 import { GlyphComponent } from './glyph.component';
 
 /**
@@ -14,7 +15,7 @@ import { GlyphComponent } from './glyph.component';
   imports: [ResourceStateComponent, CardHeadComponent, GlyphComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
-    :host { display: block; min-width: 0; }
+    :host { display: block; min-width: 0; container: factor / inline-size; }
     section { display: flex; flex-direction: column; height: 100%; padding: clamp(10px, 1.6vh, 16px) clamp(12px, 1.3vw, 18px); border-radius: 16px; }
     .panel { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-between; gap: clamp(4px, 0.9vh, 12px); margin-top: clamp(6px, 1.2vh, 12px); padding: clamp(7px, 1.1vh, 11px) 14px clamp(8px, 1.2vh, 12px); border-radius: 14px 0 14px 14px; background: color-mix(in srgb, var(--c-primary) 20%, var(--c-sf)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c-gray-50) 80%, transparent); /* Esquina cortada a 45° de la marca: el panel no lleva borde ni sombra exterior, así el corte queda limpio. */ clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
     .panel.neutral { background: var(--c-s2); }
@@ -43,8 +44,8 @@ import { GlyphComponent } from './glyph.component';
     }
     @keyframes swap { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
     @media (prefers-reduced-motion: reduce) { .thumb, .seg button { transition: none; } }
-    @media (max-width: 1199px) { .hero { grid-template-columns: 1fr; gap: 8px; } .hero::before { display: none; } }
-    @media (max-width: 480px) { dl { grid-template-columns: minmax(0, 1fr); } }
+    @container factor (max-width: 419px) { .hero { grid-template-columns: 1fr; gap: 8px; } .hero::before { display: none; } }
+    @container factor (max-width: 380px) { dl { grid-template-columns: minmax(0, 1fr); } }
   `],
   template: `
     <section class="card" aria-labelledby="factor-title" data-testid="section-factor">

@@ -1,4 +1,4 @@
-import { monthLabel, monthSlots, periodKind, periodMonths, periodRangeLabel } from './period';
+import { firstDataYear, latestDataPeriod, monthLabel, monthSlots, periodKind, periodMonths, periodRangeLabel } from './period';
 
 describe('periodo de los viajes (lógica pura)', () => {
   describe('periodKind: por meses calendario que abarcan las fechas', () => {
@@ -111,6 +111,19 @@ describe('periodo de los viajes (lógica pura)', () => {
       expect(monthLabel('2026-12-15')).toBe('Dic 2026');
       expect(monthLabel('nope')).toBeNull();
       expect(monthLabel('2026-13')).toBeNull();
+    });
+  });
+
+  describe('periodo con datos más reciente (el que abre el Resumen)', () => {
+    it('es el primero de la lista (el más reciente) y sin cargas no hay ninguno', () => {
+      expect(latestDataPeriod([{ from: '2025-01-01', to: '2025-12-31' }, { from: '2024-01-01', to: '2024-12-31' }])).toEqual({ from: '2025-01-01', to: '2025-12-31' });
+      expect(latestDataPeriod([])).toBeNull();
+    });
+
+    it('el primer año con datos es el menor de los inicios y sin fechas válidas no hay ninguno', () => {
+      expect(firstDataYear([{ from: '2025-01-01', to: '2025-12-31' }, { from: '2023-06-01', to: '2023-12-31' }])).toBe(2023);
+      expect(firstDataYear([])).toBeNull();
+      expect(firstDataYear([{ from: 'x', to: 'y' }])).toBeNull();
     });
   });
 });

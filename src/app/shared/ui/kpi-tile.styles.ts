@@ -25,7 +25,7 @@ export const KPI_TILE_STYLES = `
       .kpi.sm { min-height: 0; padding: 10px 14px; column-gap: 12px; row-gap: 0; border-radius: 14px; }
       .kpi.sm .label { font-size: 0.8rem; }
       .kpi.sm .value { font-size: 1.5rem; overflow-wrap: anywhere; }
-      .kpi.sm .cap { font-size: 0.74rem; line-height: 1.3; }
+      .kpi.sm .cap { font-size: var(--kpi-cap, 0.74rem); line-height: 1.3; }
       .kpi.sm .sk { height: 28px; }
       @media (prefers-reduced-motion: reduce) { .kpi { transition: none; } .kpi:hover:not(:disabled) { transform: none; } }
 

@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { TrendChartComponent } from '../../shared/ui/charts/trend-chart.component';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { TabItem, TabStripComponent } from '../../shared/ui/tabs/tab-strip.component';
+import { IntelligenceChartPanelComponent } from './intelligence-chart-panel.component';
 import { costChart } from './intelligence-charts';
+import { observeBox } from './intelligence-fit';
 import { COST_INDICATORS, COST_RANGES, IntelligenceFacade } from './intelligence.facade';
 import { formatMonth, formatNumber, formatPct } from './intelligence.format';
 import { PANEL_STYLES } from './intelligence.styles';
@@ -8,41 +10,55 @@ import { PANEL_STYLES } from './intelligence.styles';
 /** «Costos de transporte»: evolución del ICTC por grupo de costos y lectura del índice. */
 @Component({
   selector: 'app-intelligence-costs',
-  imports: [TrendChartComponent],
+  imports: [TabStripComponent, IntelligenceChartPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     PANEL_STYLES,
     `
-      :host { display: block; }
-      .r-hero { padding: 14px 16px; border: 1px solid var(--c-bd); border-radius: 12px; background: var(--c-s2); }
+      :host { display: flex; flex-direction: column; flex: 1 1 0; }
+      .tabbed { display: flex; flex-direction: column; flex: 1 1 0; gap: 8px; }
+      /* Lectura compacta: a 800 px de alto la tarjeta entera cabe sin desplazar. */
+      .reading { gap: 8px; }
+      .r-hero { padding: 10px 14px; border: 1px solid var(--c-bd); border-radius: 12px; background: var(--c-s2); }
       .r-label { color: var(--c-mu); font-size: 0.78rem; font-weight: 700; }
-      .r-value { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 8px; }
-      .r-value strong { color: var(--c-head); font-size: 2.1rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+      .r-value { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 6px; }
+      .r-value strong { color: var(--c-head); font-size: 1.8rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
       .r-value small { color: var(--c-mu); font-size: 0.8rem; }
       .r-sentence { margin: 0; color: var(--c-text2); font-size: 0.86rem; line-height: 1.45; }
       .r-sentence b { color: var(--c-head); }
-      .r-base { margin: 6px 0 0; color: var(--c-mu); font-size: 0.74rem; }
+      .r-base { margin: 6px 0 0; color: var(--c-mu); font-size: max(var(--fs-floor, 0rem), 0.74rem); }
       .r-changes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-      .r-chg { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--c-bd); border-radius: 12px; background: var(--c-sf); }
+      .r-chg { display: flex; flex-direction: column; gap: 1px; padding: 8px 12px; border: 1px solid var(--c-bd); border-radius: 12px; background: var(--c-sf); }
       .r-chg span { color: var(--c-mu); font-size: 0.76rem; font-weight: 600; }
       .r-chg strong { color: var(--c-head); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
       .r-chg small { color: var(--c-mu); font-size: 0.7rem; }
-      .r-range { padding: 12px 14px; border: 1px solid var(--c-bd); border-radius: 12px; background: var(--c-sf); }
-      .r-range h4 { margin: 0 0 14px; color: var(--c-head); font-size: 0.84rem; }
+      .r-range { padding: 10px 14px; border: 1px solid var(--c-bd); border-radius: 12px; background: var(--c-sf); }
+      .r-range h4 { margin: 0 0 10px; color: var(--c-head); font-size: 0.84rem; }
       .r-bar { position: relative; height: 8px; border-radius: 999px; background: linear-gradient(90deg, var(--c-s3), var(--c-primary-200)); }
       .r-marker { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 3px solid var(--c-sf); border-radius: 50%; background: var(--c-primary); box-shadow: 0 1px 4px color-mix(in srgb, var(--c-gray) 40%, transparent); }
-      .r-bounds { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; }
+      .r-bounds { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; }
       .r-bounds > span { display: flex; flex-direction: column; gap: 1px; }
       .r-bounds .r-max { align-items: flex-end; text-align: right; }
       .r-bounds b { color: var(--c-head); font-size: 1rem; font-variant-numeric: tabular-nums; }
       .r-bounds small, .r-window small { color: var(--c-mu); font-size: 0.7rem; }
-      .r-where { margin: 12px 0 0; color: var(--c-head); font-size: 0.82rem; font-weight: 600; }
-      .r-window { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--c-bd); color: var(--c-mu); font-size: 0.8rem; }
+      .r-where { margin: 6px 0 0; color: var(--c-head); font-size: 0.82rem; font-weight: 600; }
+      .r-window { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--c-bd); color: var(--c-mu); font-size: 0.8rem; }
       .r-window span { display: flex; flex-direction: column; gap: 1px; }
+      /* El hueco sobrante (no aporta alto mínimo a la tarjeta): el desglose se muestra solo cuando groupsRoom mide que cabe entero. */
+      .r-slot { flex: 1 1 0; min-height: 0; contain: size; }
+      .r-groups { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border: 1px solid var(--c-bd); border-radius: 12px; background: var(--c-sf); }
+      .r-groups h4 { margin: 0; color: var(--c-head); font-size: 0.84rem; }
+      .r-groups p { margin: 0; color: var(--c-mu); font-size: 0.7rem; }
+      .r-groups table { width: 100%; border-collapse: collapse; font-size: max(var(--fs-body-floor, 0rem), 0.76rem); }
+      .r-groups th, .r-groups td { padding: 4px 0 4px 8px; border-bottom: 1px solid var(--c-bd); text-align: right; font-variant-numeric: tabular-nums; color: var(--c-head); white-space: nowrap; }
+      .r-groups th:first-child, .r-groups td:first-child { padding-left: 0; text-align: left; white-space: normal; }
+      .r-groups thead th { font-size: max(var(--fs-floor, 0rem), 0.68rem); font-weight: 700; color: var(--c-mu); }
+      .r-groups tbody th { font-weight: 600; }
+      .r-groups tr:last-child th, .r-groups tr:last-child td { border-bottom: 0; }
+      .r-groups tr.current th::after { content: ' · en el gráfico'; font-weight: 500; color: var(--c-mu); font-size: max(var(--fs-floor, 0rem), 0.66rem); }
+      .r-groups .up { color: var(--c-bad); }
+      .r-groups .down { color: var(--c-accent); }
       .r-window strong { color: var(--c-head); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
-      @media (min-width: 1101px) and (min-height: 700px) {
-        :host { height: 100%; }
-      }
     `,
   ],
   template: `
@@ -50,25 +66,23 @@ import { PANEL_STYLES } from './intelligence.styles';
             <div class="card panel" data-testid="costs">
               <div class="panel-head wrap">
                 <div><h3>Evolución del ICTC</h3><p data-testid="cost-context">{{ costContext() }}</p></div>
-                <div class="controls">
-                  <div class="seg" role="group" aria-label="Grupo de costos">
-                    @for (i of costOptions; track i.code) { <button type="button" [attr.aria-pressed]="facade.costCode() === i.code" (click)="facade.selectCost(i.code)">{{ i.label }}</button> }
-                  </div>
-                  <select class="sel" aria-label="Período del ICTC" (change)="onCostRange($event)">
-                    @for (m of costRanges; track m) { <option [value]="m" [selected]="facade.costMonths() === m">Últimos {{ m }} meses</option> }
-                  </select>
+                <select class="sel" aria-label="Período del ICTC" (change)="onCostRange($event)">
+                  @for (m of costRanges; track m) { <option [value]="m" [selected]="facade.costMonths() === m">Últimos {{ m }} meses</option> }
+                </select>
+              </div>
+              <app-tab-strip [tabs]="costTabs" [selected]="facade.costCode()" ariaLabel="Grupo de costos" idBase="cost" (selectedChange)="facade.selectCost($event)" />
+              <div class="tabbed" id="cost-panel" role="tabpanel" [attr.aria-labelledby]="'cost-tab-' + facade.costCode()">
+                <div class="chart-box">
+                  @if (cost.series(); as s) {
+                    <app-intelligence-chart-panel [fitRange]="true" [labels]="cost.labels()" [series]="s" [mark]="cost.mark()" [ariaLabel]="'Evolución de ' + (facade.costs.data()?.name ?? 'ICTC')" valueHeader="Índice (dic. 2015 = 100)" [valueFormat]="number" />
+                  } @else {
+                    <p class="nodata" data-testid="costs-empty"><strong>Sin información disponible</strong>Aún no se ha adquirido el ICTC del DANE.</p>
+                  }
+                  @if (cost.series()) { <p class="axis-note" data-testid="axis-note">El eje vertical no parte de cero: se ajusta a los datos para que se aprecie la variación.</p> }
                 </div>
               </div>
-              <div class="chart-box">
-                @if (cost.series(); as s) {
-                  <app-trend-chart kind="line" [area]="true" [fill]="true" [fitRange]="true" [labelGap]="40" [labels]="cost.labels()" [series]="s" [markLast]="cost.mark()" [ariaLabel]="'Evolución de ' + (facade.costs.data()?.name ?? 'ICTC')" />
-                } @else {
-                  <p class="nodata" data-testid="costs-empty"><strong>Sin información disponible</strong>Aún no se ha adquirido el ICTC del DANE.</p>
-                }
-                @if (cost.series()) { <p class="axis-note" data-testid="axis-note">El eje vertical no parte de cero: se ajusta a los datos para que se aprecie la variación.</p> }
-              </div>
             </div>
-            <div class="card panel" data-testid="cost-stats">
+            <div class="card panel" data-testid="cost-stats" #statsPanel>
               <div class="panel-head"><div><h3>Lectura del índice</h3><p>Índice base dic. 2015 = 100 · DANE</p></div></div>
               @if (costStats(); as st) {
                 <div class="reading">
@@ -95,6 +109,27 @@ import { PANEL_STYLES } from './intelligence.styles';
                     <div class="r-window"><span>Cambio en el período<small>{{ month(st.first.date) }} → {{ month(st.last.date) }}</small></span><strong data-testid="cost-window">{{ pct(st.windowPct) }}</strong></div>
                   </div>
                 </div>
+                @if (groupsRoom() && groupRows().length > 0) {
+                  <div class="r-slot">
+                    <div class="r-groups" data-testid="cost-groups">
+                      <h4>Por grupo de costos</h4>
+                      <p>{{ month(facade.groups.data()?.referencePeriod ?? null) }} · de dónde viene el cambio del índice</p>
+                      <table>
+                        <caption class="sr-only">Índice y variación por grupo de costos</caption>
+                        <thead><tr><th scope="col">Grupo</th><th scope="col">Índice</th><th scope="col">Mensual</th><th scope="col">Anual</th></tr></thead>
+                        <tbody>
+                          @for (g of groupRows(); track g.code) {
+                            <tr [class.current]="g.code === facade.costCode()">
+                              <th scope="row">{{ g.name }}</th><td>{{ number(g.value) }}</td>
+                              <td [class.up]="(g.monthlyPct ?? 0) > 0" [class.down]="(g.monthlyPct ?? 0) < 0">{{ pct(g.monthlyPct) }}</td>
+                              <td [class.up]="(g.annualPct ?? 0) > 0" [class.down]="(g.annualPct ?? 0) < 0">{{ pct(g.annualPct) }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                }
               } @else {
                 <p class="nodata"><strong>Sin información disponible</strong>Aún no se ha adquirido el ICTC del DANE.</p>
               }
@@ -106,6 +141,7 @@ export class IntelligenceCostsComponent {
   protected readonly facade = inject(IntelligenceFacade);
   protected readonly cost = costChart(this.facade);
   protected readonly costOptions = COST_INDICATORS;
+  protected readonly costTabs: readonly TabItem[] = COST_INDICATORS.map((o) => ({ id: o.code, label: o.label }));
   protected readonly costRanges = COST_RANGES;
 
   /** Qué se está viendo en el gráfico: el grupo de costos y el período. */
@@ -139,6 +175,10 @@ export class IntelligenceCostsComponent {
 
     return !group || code === COST_INDICATORS[0].code ? 'Los costos del transporte de carga están' : `El grupo «${group.label}» está`;
   });
+  private readonly statsPanel = viewChild<ElementRef<HTMLElement>>('statsPanel');
+  /** Hay alto de sobra para el desglose por grupo (se mide con lo que ocupa el resto de la tarjeta, así que mostrarlo no cambia la medida). */
+  protected readonly groupsRoom = signal(false);
+  protected readonly groupRows = computed(() => this.facade.groups.data()?.items ?? []);
   protected absolute(value: number): number {
     return Math.abs(value);
   }
@@ -159,6 +199,38 @@ export class IntelligenceCostsComponent {
       windowPct: Math.round((last.value / points[0].value - 1) * 10_000) / 100,
     };
   });
+
+  constructor() {
+    effect((onCleanup) => {
+      const panel = this.statsPanel()?.nativeElement;
+
+      // Se vuelve a enganchar cuando llegan los datos (el bloque de lectura aparece o cambia de alto después del primer pintado).
+      this.costStats();
+      this.groupRows();
+
+      if (!panel) return;
+
+      const stops: (() => void)[] = [];
+      const measure = (): void => {
+        const style = getComputedStyle(panel);
+        const used = Array.from(panel.children).filter((c) => !c.classList.contains('r-slot')).reduce((sum, c) => sum + (c as HTMLElement).offsetHeight + 10, 0);
+        const free = panel.clientHeight - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0) - used;
+        // Título, subtítulo, encabezado y una fila por grupo (≈28 px cada una) más el relleno de la caja.
+        const needed = 100 + 28 * Math.max(1, this.groupRows().length);
+
+        this.groupsRoom.set(free >= needed);
+      };
+      const frame = requestAnimationFrame(() => {
+        stops.push(observeBox(panel, measure));
+        panel.querySelectorAll('.reading, .panel-head').forEach((node) => stops.push(observeBox(node, measure)));
+      });
+
+      onCleanup(() => {
+        cancelAnimationFrame(frame);
+        stops.forEach((stop) => stop());
+      });
+    });
+  }
 
   protected onCostRange(event: Event): void {
     this.facade.setCostMonths(Number((event.target as HTMLSelectElement).value));

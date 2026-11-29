@@ -5,8 +5,8 @@ import { provideTestApp, signInAs } from '../../../testing/providers';
 import { FICHA_APPLY_URL, FICHA_PREVIEW_URL, FICHA_TEMPLATE_URL, apiError, appliedDto, fichaApplyDto, fichaPreviewDto, xlsxFile } from '../../../testing/vehicle-efficiency';
 import { pagedBody, vehicleDto, VEHICLES_ORG_URL } from '../../../testing/vehicles';
 import { SessionStore } from '../../core/auth/session.store';
-import { OrganizationContext } from '../../core/org/organization-context';
 import { EfficiencyFichaFacade, FICHA_MAX_BYTES, FICHA_PAGE_SIZE } from './efficiency-ficha.facade';
+import { switchCompany } from '../../../testing/switch-company';
 
 describe('EfficiencyFichaFacade', () => {
   let facade: EfficiencyFichaFacade;
@@ -235,7 +235,7 @@ describe('EfficiencyFichaFacade', () => {
   it('cerrar o cambiar de empresa descarta archivo, token y revisión: no se puede aplicar después', () => {
     setup();
     preview();
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
 
     expect(facade.open()).toBeFalse();
     expect(facade.preview()).toBeNull();

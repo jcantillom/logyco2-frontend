@@ -5,7 +5,7 @@ import { provideTestApp, signInAs } from '../../../testing/providers';
 import { SessionStore } from '../../core/auth/session.store';
 import { EmissionFactorDto } from '../../infrastructure/dto/emissions.dto';
 import { EmissionsFacade } from './emissions.facade';
-import { API, factorDto, GASOLINE, NATURAL_GAS } from './emissions.fixtures';
+import { API, factorDto, GASOLINE, NATURAL_GAS, simulationDto } from './emissions.fixtures';
 import { FormulasComponent } from './formulas.component';
 
 describe('FormulasComponent', () => {
@@ -146,5 +146,38 @@ describe('FormulasComponent', () => {
     const bar = el().querySelector<HTMLElement>('.frac > span:first-child')!;
     expect(getComputedStyle(bar).borderBottomWidth).toBe('2px');
     expect(el().querySelectorAll('li[data-testid^="formula-"]').length).toBe(3);
+  });
+
+  describe('con los valores de la calculadora', () => {
+    function calculate(result = simulationDto()): void {
+      render(factorDto());
+      const facade = TestBed.inject(EmissionsFacade);
+
+      facade.simulate({ fuelCode: 'DIESEL_B2', distanceKm: 250, efficiency: 8.33 });
+      http.expectOne(`${API}/simulate`).flush({ data: result, meta: {} });
+      fixture.detectChanges();
+    }
+
+    it('sin resultado, las fórmulas 2 y 3 son la expresión general', () => {
+      render(factorDto());
+
+      expect(el().querySelector('[data-testid="formula-live-2"]')).toBeNull();
+      expect(el().querySelector('[data-testid="formula-live-3"]')).toBeNull();
+      expect(text('formula-3')).toContain('kg CO₂ = Galones × Factor (kg CO₂/gal)');
+    });
+
+    it('con resultado, muestran lo que se escribió y lo que respondió el servidor (nada se calcula en el cliente)', () => {
+      calculate();
+
+      expect(text('formula-live-2')).toBe('250 km ÷ 8,33 km/gal = 30,00 gal');
+      expect(text('formula-live-3')).toBe('30,00 gal × 10,1000 kg CO₂/gal = 303,00 kg CO₂');
+    });
+
+    it('si el servidor no entrega emisiones oficiales, la fórmula 3 sigue siendo la general', () => {
+      calculate(simulationDto({ official: false, co2_kg: null }));
+
+      expect(text('formula-live-2')).toContain('30,00 gal');
+      expect(el().querySelector('[data-testid="formula-live-3"]')).toBeNull();
+    });
   });
 });

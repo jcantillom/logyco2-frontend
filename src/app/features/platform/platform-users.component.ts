@@ -17,10 +17,10 @@ import { ResourceStateComponent } from '../../shared/ui/resource-state.component
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { PlatformOrganizationsFacade, PlatformUsersFacade } from './platform.facades';
 import { personStatus } from './platform-labels';
+import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/timing';
 
 type Tab = 'users' | 'invitations';
 const SIZE_KEY = 'logyco2.platform.users.pageSize';
-const SEARCH_DEBOUNCE_MS = 300;
 const ACCOUNTS = ['all', 'active', 'inactive'] as const;
 type Account = (typeof ACCOUNTS)[number];
 

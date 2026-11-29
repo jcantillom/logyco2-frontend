@@ -5,10 +5,10 @@ import { IMPORTS_URL, importCountsDto, importDetailDto, importSummaryDto, vehicl
 import { provideTestApp, signInAs } from '../../../testing/providers';
 import { pagedBody } from '../../../testing/vehicles';
 import { SessionStore } from '../../core/auth/session.store';
-import { OrganizationContext } from '../../core/org/organization-context';
 import { ImportSummaryDto } from '../../infrastructure/dto/imports.dto';
 import { toImportSummary } from '../../infrastructure/mappers/imports.mappers';
 import { HISTORY_REFRESH_MS, ImportsFacade, MAX_CONCURRENT_UPLOADS, POLL_MAX_MS } from './imports.facade';
+import { switchCompany } from '../../../testing/switch-company';
 
 const ONE = `${IMPORTS_URL}/imp-1`;
 
@@ -309,7 +309,7 @@ describe('ImportsFacade', () => {
     countsRequest().flush({ data: importCountsDto({ in_progress: 1 }) });
     facade.enqueue([file('a.xlsx')]);
 
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
     tick(60_000);
 
     http.expectNone(ONE);

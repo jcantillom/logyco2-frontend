@@ -34,6 +34,9 @@ import { hasEmissions, noEmissionsText } from './footprint.view';
 /** Parámetro de la URL con la granularidad de la serie («?gran=week»). */
 export const GRANULARITY_PARAM = 'gran';
 
+/** Orden de los roles en la lista de personas del Resumen: de mayor a menor permiso. */
+const ROLE_ORDER: readonly string[] = ['ORG_ADMIN', 'ORG_ANALYST', 'ORG_VIEWER'];
+
 /** Cada cuánto se renueva el Resumen mientras haya cargas en proceso (para ver la huella apenas termina el cálculo). */
 const REFRESH_MS = 5000;
 
@@ -45,11 +48,11 @@ const REFRESH_MS = 5000;
   styles: [
     HEADER_CHIP_STYLES,
     `
-      :host { display: block; } .page { gap: 12px; display: flex; flex-direction: column; min-height: calc(100dvh - 124px); }
+      :host { display: block; } .page { gap: 10px; display: flex; flex-direction: column; min-height: calc(100dvh - 124px); }
       app-org-required { display: contents; }
       /* Barra de herramientas de una línea, alineada a la derecha entre el encabezado y las tarjetas (el hero no aloja contenido: su ilustración ocupa la esquina inferior derecha). */
       .toolbar { display: flex; justify-content: flex-end; }
-      .row { display: grid; gap: 12px; align-items: stretch; }
+      .row { display: grid; gap: 10px; align-items: stretch; }
       .row.b { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
       .row.c { grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr); } .row.c.single { grid-template-columns: minmax(0, 1fr); }
       .team { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -60,12 +63,12 @@ const REFRESH_MS = 5000;
       .team .rl.ORG_ADMIN { background: color-mix(in srgb, var(--c-primary) 14%, var(--c-sf)); color: color-mix(in srgb, var(--c-primary-700) 80%, var(--c-head)); } .team .rl.ORG_ANALYST { background: color-mix(in srgb, var(--c-secondary) 14%, var(--c-sf)); color: color-mix(in srgb, var(--c-secondary) 80%, var(--c-head)); }
       .tstats { display: flex; gap: 14px; margin-left: auto; color: var(--c-mu); font-size: 0.78rem; text-align: right; } .tstats b { display: block; color: var(--c-head); font-size: 1.05rem; line-height: 1.1; }
       .card { border-radius: 16px; padding: 12px 18px; }
-      .card > header { display: flex; align-items: center; justify-content: flex-start; gap: 12px; margin-bottom: 12px; text-align: left; }
-      .card { padding: 16px 18px; }
+      .card > header { display: flex; align-items: center; justify-content: flex-start; gap: 12px; margin-bottom: 10px; text-align: left; }
+      .card { padding: 14px 18px; }
       .card > header .ht { min-width: 0; }
       .card > header h2 { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--c-head); }
       .card > header p { margin: 1px 0 0; color: var(--c-mu); font-size: 0.78rem; }
-      .more { display: inline-block; margin-top: 6px; font-size: 0.9rem; font-weight: 600; color: var(--c-accent); text-decoration: none; }
+      .more { display: inline-flex; align-items: center; min-height: 24px; margin-top: 4px; margin-bottom: -4px; font-size: 0.9rem; font-weight: 600; color: var(--c-accent); text-decoration: none; }
       .allgood { display: flex; align-items: center; gap: 10px; margin: 0; padding: 5px 12px; border-radius: 12px; background: color-mix(in srgb, var(--c-primary) 14%, var(--c-sf)); color: var(--c-text2); font-size: 0.86rem; }
       .kpis { container-type: inline-size; }
       .kpis-in { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
@@ -89,11 +92,11 @@ const REFRESH_MS = 5000;
               <div class="kpis-in">
                 <app-footprint-card size="sm" data-testid="kpi-footprint" [footprint]="footprint()" [status]="footprintStatus()" (retry)="reloadFootprint()" [link]="canSeeImports() ? '/cargas' : null" />
                 @if (canSeeImports()) {
-                  <app-kpi-tile size="sm" data-testid="kpi-trips" label="Viajes procesados" [caption]="tripsCaption()" [icon]="icons.pin" [iconSolid]="true" [value]="tripsValue()" [status]="imports.counts.status()" link="/cargas" (retry)="imports.reloadCounts()" />
-                  <app-kpi-tile size="sm" data-testid="kpi-missing" label="Datos por completar" [caption]="missingCaption()" [icon]="icons.alert" [value]="missingValue()" [tone]="missingTone()" [status]="missingStatus()" link="/cargas" (retry)="reloadFootprint()" />
+                  <app-kpi-tile size="sm" data-testid="kpi-trips" label="Viajes procesados" [hint]="tripsHint()" [caption]="tripsCaption()" [icon]="icons.pin" [iconSolid]="true" [value]="tripsValue()" [status]="imports.counts.status()" link="/cargas" (retry)="imports.reloadCounts()" />
+                  <app-kpi-tile size="sm" data-testid="kpi-missing" label="Viajes sin calcular" [hint]="missingHint" [caption]="missingCaption()" [icon]="icons.alert" [value]="missingValue()" [tone]="missingTone()" [status]="missingStatus()" link="/cargas" (retry)="reloadFootprint()" />
                 }
                 @if (canSeeVehicles()) {
-                  <app-kpi-tile size="sm" data-testid="kpi-registered" label="Vehículos registrados" [caption]="vehiclesCaption()" [icon]="icons.truck" [value]="summary()?.registered ?? 0" [status]="vehicles.summary.status()" link="/vehiculos" (retry)="vehicles.loadSummary()" />
+                  <app-kpi-tile size="sm" data-testid="kpi-registered" label="Vehículos registrados" [caption]="vehiclesCaption()" [icon]="icons.truck" [value]="registeredValue()" [status]="vehicles.summary.status()" link="/vehiculos" (retry)="vehicles.loadSummary()" />
                 }
                 @if (canSeeImports()) {
                   <app-kpi-tile size="sm" data-testid="kpi-running" label="Cargas en proceso" [caption]="runningCaption()" [icon]="icons.clock" [value]="counts()?.inProgress ?? 0" [status]="imports.counts.status()" link="/cargas" (retry)="imports.reloadCounts()" />
@@ -117,7 +120,7 @@ const REFRESH_MS = 5000;
                 <header class="hdr">
                   <span class="ico chip" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6" /></svg></span>
                   <div class="ht"><h2 id="team-title">Usuarios de la empresa</h2><p>Personas con acceso a tu empresa</p></div>
-                  @if (users.counts.data(); as c) { <div class="tstats"><span><b>{{ c.active + c.pending + c.suspended }}</b>en total</span><span><b>{{ c.active }}</b>activos</span>@if (c.pendingInvitations) { <span><b>{{ c.pendingInvitations }}</b>invitaciones</span> }</div> }
+                  @if (users.counts.data(); as c) { @if (c.pendingInvitations) { <div class="tstats"><span><b>{{ c.pendingInvitations }}</b>invitaciones</span></div> } }
                 </header>
                 <ul class="team">
                   @for (u of sample(); track u.id) {
@@ -187,13 +190,13 @@ export class DashboardComponent {
 
     return f && !hasEmissions(f) ? noEmissionsText(f) : null;
   });
-  /** El periodo elegido en el selector, para el chip de «Resultado del periodo» («Todos los periodos» si no hay filtro). */
+  /** El periodo elegido en el selector, para el chip de «Resultado del periodo» («Todo el historial» si no hay filtro). */
   protected readonly resultPeriodLabel = computed(() => {
     const selection = this.imports.selection();
 
     if (!this.canSeeImports() || (selection === 'ALL' && (this.imports.periods.data() ?? []).length === 0)) return null;
 
-    return selection === 'ALL' ? 'Todos los periodos' : periodRangeLabel(selection.from, selection.to);
+    return selection === 'ALL' ? 'Todo el historial' : periodRangeLabel(selection.from, selection.to);
   });
   /** Ver a las personas de la empresa exige administrar membresías o leer usuarios (como la vista de Usuarios). */
   protected readonly canSeeVehicles = computed(() => this.access.can('vehicles:read'));
@@ -203,7 +206,8 @@ export class DashboardComponent {
   protected readonly counts = computed(() => this.imports.counts.data());
   /** Sin filas leídas todavía no hay con qué calcular un porcentaje. */
   private readonly hasRows = computed(() => (this.counts()?.rowsRead ?? 0) > 0);
-  protected readonly tripsValue = computed(() => (this.hasRows() ? formatCount(this.counts()?.rowsRead ?? 0) : '—'));
+  /** Filas de las cargas completadas del periodo: `processed_trips` del inventario (incluye los repetidos resueltos) y, sin él, las filas leídas de las cargas. */
+  protected readonly tripsValue = computed(() => (this.hasRows() ? formatCount(this.footprint()?.inventoryCoverage?.processedTrips ?? this.counts()?.rowsRead ?? 0) : '—'));
   protected readonly tripsCaption = computed(() => {
     if (!this.hasRows()) return 'Sube tu primer archivo para empezar';
 
@@ -237,11 +241,24 @@ export class DashboardComponent {
 
     return pending > 0 ? `${formatCount(pending)} ${pending === 1 ? 'carga con vehículos por revisar' : 'cargas con vehículos por revisar'}` : 'Inventario de tu empresa';
   });
+  /** «1 carga en total · 0 fallidas»: la cifra grande son las que se procesan AHORA; el pie da el contexto con la unidad explícita. */
   protected readonly runningCaption = computed(() => {
     const failed = this.counts()?.failed ?? 0;
+    const total = this.counts()?.total ?? 0;
 
-    return `${formatCount(this.counts()?.total ?? 0)} en total · ${formatCount(failed)} ${failed === 1 ? 'fallida' : 'fallidas'}`;
+    return `${formatCount(total)} ${total === 1 ? 'carga' : 'cargas'} en total · ${formatCount(failed)} ${failed === 1 ? 'fallida' : 'fallidas'}`;
   });
+  /** Qué cuenta «Viajes sin calcular» (para `title` y lectores de pantalla). */
+  /** El total de filas leídas incluye los repetidos que el sistema resolvió solo; el conteo exacto no viene en el contrato de las cargas, así que se explica sin cifra. */
+  /** Con el conteo del servidor, «271 repetidos resueltos no cuentan»; sin él, la explicación sin cifra. */
+  protected readonly tripsHint = computed(() => {
+    const repeated = this.footprint()?.inventoryCoverage?.repeatedResolvedTrips ?? 0;
+
+    return repeated > 0 ? `${formatCount(repeated)} ${repeated === 1 ? 'repetido resuelto no cuenta' : 'repetidos resueltos no cuentan'}` : 'Incluye viajes repetidos que se resolvieron automáticamente y no suman';
+  });
+  protected readonly missingHint = 'Viajes del periodo que aún no tienen huella calculada: pendientes de completar sus datos o bloqueados. No incluye duplicados ni viajes retenidos para revisión. Baja al calcular o completar los viajes.';
+  /** Vehículos registrados con separador de miles (1.926), igual que las demás cifras del Resumen. */
+  protected readonly registeredValue = computed(() => formatCount(this.summary()?.registered ?? 0));
   protected readonly summary = computed(() => this.vehicles.summary.data());
   protected readonly icons = {
     truck: TRUCK_ICON,
@@ -320,16 +337,17 @@ export class DashboardComponent {
     if (this.canSeeFootprint()) this.footprints.reload({ background: true });
   }
 
-  /** Tres personas al azar de la empresa (se sortean al llegar los datos y no cambian al redibujar). */
+  /** Tres personas de la empresa en un orden estable (rol de mayor a menor permiso y luego nombre): la misma lista en cada sesión. */
   protected readonly sample = computed(() => {
-    const people = [...(this.users.preview.data()?.items ?? [])];
+    const rank = (code: string | undefined): number => {
+      const i = code ? ROLE_ORDER.indexOf(code) : -1;
 
-    for (let i = people.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [people[i], people[j]] = [people[j], people[i]];
-    }
+      return i === -1 ? ROLE_ORDER.length : i;
+    };
 
-    return people.slice(0, 3);
+    return [...(this.users.preview.data()?.items ?? [])]
+      .sort((a, b) => rank(a.memberships[0]?.roles?.[0]) - rank(b.memberships[0]?.roles?.[0]) || a.fullName.localeCompare(b.fullName, 'es', { sensitivity: 'base' }) || a.id.localeCompare(b.id))
+      .slice(0, 3);
   });
 
   protected initials(name: string): string {

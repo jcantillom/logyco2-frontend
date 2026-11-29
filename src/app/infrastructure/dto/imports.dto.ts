@@ -8,6 +8,15 @@ export interface ImportHeadlineDto {
   readonly pending: number;
 }
 
+export interface ImportOutcomeDto {
+  readonly calculated: number;
+  readonly reference_estimated: number;
+  readonly pending: number;
+  readonly blocked: number;
+  readonly held: number;
+  readonly duplicate: number;
+}
+
 export interface VehiclesDetectedDto {
   readonly new: number;
   readonly changed: number;
@@ -33,6 +42,7 @@ export interface ImportSummaryDto {
   readonly finished_at: string | null;
   readonly created_by_name: string | null;
   readonly headline: ImportHeadlineDto | null;
+  readonly outcome?: ImportOutcomeDto | null;
   readonly vehicles_detected?: VehiclesDetectedDto | null;
   readonly not_calculable?: ImportNotCalculableDto | null;
   readonly error: string | null;

@@ -6,7 +6,7 @@ import {
 } from '../dto/emissions.dto';
 
 /** Sin grupos informados, los ejes de cada parte se dibujan como un solo grupo. */
-const groupsOf = (groups: number[] | null | undefined, axles: number): number[] => (groups && groups.length > 0 ? groups : axles > 0 ? [axles] : []);
+const groupsOf = (groups: number[] | null | undefined, axles: number | null): number[] => (groups && groups.length > 0 ? groups : axles !== null && axles > 0 ? [axles] : []);
 
 export function toFreightVehicle(dto: FreightVehicleDto): FreightVehicle {
   return {
@@ -31,6 +31,7 @@ export function toFreightVehicle(dto: FreightVehicleDto): FreightVehicle {
     verified: dto.verified,
     notes: dto.notes,
     featured: dto.featured ?? false,
+    regulatory: dto.regulatory ?? true,
   };
 }
 

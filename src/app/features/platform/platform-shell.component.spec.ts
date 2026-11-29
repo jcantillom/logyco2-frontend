@@ -4,10 +4,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { buildSuperAdmin, buildUser, membership, ORG_COORDINADORA, ORG_ENVIA } from '../../../testing/builders';
 import { provideTestApp, signInAs } from '../../../testing/providers';
 import { SessionStore } from '../../core/auth/session.store';
-import { OrganizationContext } from '../../core/org/organization-context';
 import { CurrentUser } from '../../domain/models/identity';
 import { ShellComponent } from '../../shared/layouts/shell.component';
 import { PlatformShellComponent } from './platform-shell.component';
+import { switchCompany } from '../../../testing/switch-company';
 
 describe('Shell de la consola de plataforma y separación de contextos', () => {
   beforeEach(() => {
@@ -68,7 +68,7 @@ describe('Shell de la consola de plataforma y separación de contextos', () => {
     const { el } = render(PlatformShellComponent, buildSuperAdmin());
 
     expect(labels(el)).toEqual([
-      'Resumen', 'Empresas', 'Usuarios', 'Superadministradores', 'Cálculo de emisiones',
+      'Resumen', 'Empresas', 'Usuarios', 'Superadministradores', 'Cálculo de emisiones', 'Analítica BI',
       'Referencias de combustibles', 'Indicadores de costos', 'Roles y accesos', 'Matriz técnica',
       'Actividad y auditoría', 'Estado de la plataforma',
     ]);
@@ -112,7 +112,7 @@ describe('Shell de la consola de plataforma y separación de contextos', () => {
     const collapse = el.querySelector<HTMLButtonElement>('.collapse-btn')!;
     collapse.click(); fixture.detectChanges();
     expect(el.querySelector('.shell')!.classList.contains('collapsed')).toBeTrue();
-    expect(el.querySelectorAll('nav a.nav-link').length).toBe(11);
+    expect(el.querySelectorAll('nav a.nav-link').length).toBe(12);
     el.querySelectorAll('nav a.nav-link').forEach(link => {
       expect(link.getAttribute('aria-label')).toContain(link.querySelector('.label')!.textContent!.trim());
     });
@@ -192,7 +192,7 @@ describe('Shell de la consola de plataforma y separación de contextos', () => {
     const user = buildSuperAdmin({ memberships: [membership(ORG_ENVIA), membership(ORG_COORDINADORA, ['ORG_VIEWER'])] });
     const { fixture, el } = render(PlatformShellComponent, user);
     const before = labels(el);
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
     fixture.detectChanges();
     expect(labels(el)).toEqual(before);
     expect(el.querySelector('[data-testid="platform-context"]')).not.toBeNull();

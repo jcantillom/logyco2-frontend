@@ -25,8 +25,8 @@ describe('VehicleDiagramComponent', () => {
     for (const dto of VEHICLES) {
       const { svg } = render(dto);
 
-      expect(svg.querySelectorAll('g.axle').length).withContext(dto.code).toBe(dto.total_axles);
-      expect(svg.querySelectorAll('g.axle[data-axle="truck"]').length).withContext(dto.code).toBe(dto.truck_axles);
+      expect(svg.querySelectorAll('g.axle').length).withContext(dto.code).toBe(dto.total_axles ?? 0);
+      expect(svg.querySelectorAll('g.axle[data-axle="truck"]').length).withContext(dto.code).toBe(dto.truck_axles ?? 0);
       expect(svg.querySelectorAll('g.axle[data-axle="trailer"]').length).withContext(dto.code).toBe(dto.trailer_axles);
     }
   });

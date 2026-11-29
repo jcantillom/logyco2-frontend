@@ -7,7 +7,7 @@ import { AppError } from '../../core/errors/app-error';
 import { toAppError } from '../../core/errors/http-error-mapper';
 import { EfficiencyDeclaration, EfficiencyView } from '../../domain/models/vehicle-efficiency';
 import { VehicleEfficiencyRepository } from '../../domain/repositories/vehicle-efficiency.repositories';
-import { toMeasuredProtection } from '../mappers/vehicle-efficiency.mappers';
+import { toMeasuredProtection } from '../../features/vehicles/vehicle-efficiency.protection';
 import { DEFAULT_FICHA_FILE_NAME } from './http-vehicle-efficiency.repositories';
 
 const ORG = ORG_ENVIA.id;

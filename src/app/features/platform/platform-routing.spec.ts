@@ -152,7 +152,8 @@ describe('acceso a la consola de plataforma (rutas reales)', () => {
       harness.detectChanges();
 
       expect(router.url).toBe('/plataforma/calculo-emisiones');
-      expect(root().querySelector('app-emissions h1')!.textContent!.trim()).toBe('Guía de cálculo y vehículos de carga');
+      expect(root().querySelector('app-emissions h1')!.textContent!.trim()).toBe('Cálculo de emisiones');
+      expect(root().querySelector('app-emissions [role="tablist"]')).not.toBeNull();
       expect(root().querySelector('app-coming-soon')).toBeNull();
       expect(root().querySelector('nav a.nav-link.active .label')!.textContent!.trim()).toBe('Cálculo de emisiones');
       expect(root().querySelector('.crumbs')!.textContent).toContain('Cálculo de emisiones');

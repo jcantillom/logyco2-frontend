@@ -14,7 +14,7 @@ import { ImportCargoUnitComponent } from './import-cargo-unit.component';
 import { ImportEfficiencyCoverageComponent } from './import-efficiency-coverage.component';
 import { ImportPlacesComponent } from './import-places.component';
 import { ImportsFacade } from './imports.facade';
-import { DIVIPOLA_URL, FORMAT_LABELS, MAX_EXAMPLES, OSM_COPYRIGHT_URL, exampleText, routesCount, REQUIREMENT_LABELS, SEVERITY_LABELS, formatCount, formatSize, isRunning, pendingAction, phaseLabel, sampleRowsShort, share, tripsCount } from './imports.labels';
+import { DIVIPOLA_URL, FORMAT_LABELS, MAX_EXAMPLES, OSM_COPYRIGHT_URL, exampleText, routesCount, REQUIREMENT_LABELS, SEVERITY_LABELS, formatCount, formatSize, importResult, isRunning, pendingAction, phaseLabel, sampleRowsShort, share, tripsCount } from './imports.labels';
 import { overallPercent, processedIn, stepText } from './imports.progress';
 
 /** Trazos de los íconos (viewBox 24, sin relleno). */
@@ -205,7 +205,7 @@ const SEVERITY_ORDER: Readonly<Record<string, number>> = { ERROR: 0, WARNING: 1,
                 <h3 id="verdict-title" data-testid="verdict-title">{{ verdictTitle() }}</h3>
                 @if (r.rowsRead > 0) {
                   <div class="bar" role="img" [attr.aria-label]="verdictTitle()" data-testid="verdict-bar"><span class="ok" [style.width.%]="calcPct()"></span><span class="warn" [style.width.%]="100 - calcPct()"></span></div>
-                  <p data-testid="verdict-support">{{ count(calculable()) }} de {{ trips(r.rowsRead) }} tienen los datos necesarios.</p>
+                  <p data-testid="verdict-support">{{ count(result().calculated) }} de {{ trips(result().total) }} tienen los datos necesarios.@if (result().retained > 0) { <span data-testid="verdict-retained">{{ count(result().retained) }} {{ result().retained === 1 ? 'retenido no entra' : 'retenidos no entran' }} al porcentaje.</span> }</p>
                 }
                 @if (periodLine(r); as line) { <p class="period" data-testid="review-period">{{ line }}</p> }
                 @if (r.routes; as routes) {
@@ -243,7 +243,7 @@ const SEVERITY_ORDER: Readonly<Record<string, number>> = { ERROR: 0, WARNING: 1,
                   }
                   <p class="line" data-testid="footprint-trips"><b>{{ count(f.trips.calculated) }}</b> calculados · <b>{{ count(f.trips.pending) }}</b> pendientes · <b>{{ count(f.trips.blocked) }}</b> bloqueados · <b>{{ count(f.trips.duplicate) }}</b> {{ f.trips.duplicate === 1 ? 'duplicado' : 'duplicados' }}</p>
                   @if (f.duplicatesLine; as line) {
-                    <p class="dup" data-testid="footprint-possible-duplicates">{{ line }}. <a routerLink="/calidad" [queryParams]="{ import_file_id: summary().id }" data-testid="review-duplicates-link">Revisar posibles duplicados</a></p>
+                    <p class="dup" data-testid="footprint-possible-duplicates">{{ line }}. <a routerLink="/cargas" [queryParams]="{ import_file_id: summary().id }" data-testid="review-duplicates-link" (click)="dialog.close()">Revisar posibles duplicados</a></p>
                   }
                   @if (f.hasEmissions) {
                     @if (f.months.length > 0) {
@@ -441,11 +441,12 @@ export class ImportReviewDialogComponent {
     };
   });
 
-  /** Viajes con los datos necesarios: con consumo real más con consumo estimado. */
-  protected readonly calculable = computed(() => {
-    const m = this.detail()?.review?.methods;
+  /** Resultado de la carga: el real tras el cálculo (calculados ÷ calculados + por completar, sin duplicados ni retenidos) o, sin viajes todavía, la foto de la revisión. */
+  protected readonly result = computed(() => {
+    const d = this.detail();
+    const m = d?.review?.methods;
 
-    return m ? m.realConsumption + m.estimatedConsumption : 0;
+    return importResult({ rowsRead: d?.review?.rowsRead ?? 0, realConsumption: m?.realConsumption ?? 0, estimatedConsumption: m?.estimatedConsumption ?? 0, pending: m?.pending ?? 0 }, d?.outcome);
   });
   /** «1.250 viajes con distancia por ruta · 30 sin ruta» (la segunda cifra se omite si es 0). */
   protected routesRows(routes: ImportRoutes): string {
@@ -462,11 +463,9 @@ export class ImportReviewDialogComponent {
     return period && label ? `Periodo de los viajes: ${label} (${periodKind(period.from, period.to)})` : null;
   }
 
-  protected readonly calcPct = computed(() => share(this.calculable(), this.detail()?.review?.rowsRead ?? 0));
+  protected readonly calcPct = computed(() => share(this.result().calculated, this.result().total));
   protected readonly verdictTitle = computed(() => {
-    const rows = this.detail()?.review?.rowsRead ?? 0;
-
-    if (rows === 0) return 'No encontramos viajes en el archivo';
+    if (this.result().total === 0) return 'No encontramos viajes en el archivo';
 
     return this.calcPct() === 0 ? 'Todavía no se puede calcular ningún viaje' : `El ${this.calcPct()} % de tus viajes se puede calcular`;
   });

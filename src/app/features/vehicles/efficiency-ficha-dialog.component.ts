@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, output, signal, untracked, viewChild } from '@angular/core';
 import { ExcelIconComponent } from '../../shared/ui/excel-icon.component';
 import { EfficiencyFichaFacade, FICHA_MAX_BYTES } from './efficiency-ficha.facade';
-import { appliedText, efficiencyErrorText, fichaPlanText, plural, rawEfficiencyText, dayText, remainingText, STALLED_TEXT, staleText } from './vehicle-efficiency.view';
+import { appliedText, efficiencyErrorText, fichaPlanText, rawEfficiencyText, dayText, remainingText, STALLED_TEXT, staleText } from './vehicle-efficiency.view';
+import { plural } from '../../shared/ui/plural';
 
 const UPLOAD = 'M12 16V4M7 9l5-5 5 5M4 20h16';
 
@@ -47,7 +48,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = { plate: 'Placa', value: 
       @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
       .counts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 0; }
       .counts div { display: grid; gap: 1px; padding: 6px 10px; border: 1px solid var(--c-bd); border-radius: 10px; background: var(--c-sf); }
-      .counts dt { font-size: 0.72rem; color: var(--c-mu); }
+      .counts dt { font-size: 0.75rem; color: var(--c-mu); }
       .counts dd { margin: 0; font-size: 1.05rem; font-weight: 750; color: var(--c-head); font-variant-numeric: tabular-nums; }
       .counts .bad dd { color: var(--c-danger); }
       .plan { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--c-ok-soft); font-size: 0.86rem; font-weight: 650; color: var(--c-head); }

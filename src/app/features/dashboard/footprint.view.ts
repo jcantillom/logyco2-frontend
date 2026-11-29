@@ -23,7 +23,7 @@ const isContiguous = (before: FootprintPeriod, after: FootprintPeriod): boolean 
 
 /** Qué muestra la tarjeta «Huella de carbono» cuando ya hay emisiones calculadas. */
 export interface FootprintView {
-  /** «Oct 2026» (o «Ene 2026 a Mar 2026»); `null` con «Todos los periodos» sin fechas. */
+  /** «Oct 2026» (o «Ene 2026 a Mar 2026»); `null` con «Todo el historial» sin fechas. */
   readonly periodLabel: string | null;
   /** Cifra redondeada con separador de miles es-CO («5.588»). */
   readonly value: string;

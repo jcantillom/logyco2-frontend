@@ -2,8 +2,8 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { buildUser, membership, ORG_ENVIA } from '../../../testing/builders';
-import { MANUAL_URLS, manualOptionsDto, manualTemplateDto, manualTripDetailDto, manualVehicleDto, repeatedDataDto, routeDto, voidOutDto } from '../../../testing/manual-trips';
-import { completionStateDto, EXPORTS_URL, OPERATIONS_URL, capped, completionUrl, exportsBody, operationTripDto, operationsPageBody, tabCountsDto, tripDetailDto } from '../../../testing/operations';
+import { MANUAL_URLS, manualTripDetailDto, voidOutDto } from '../../../testing/manual-trips';
+import { EXPORTS_URL, OPERATIONS_URL, capped, exportsBody, operationTripDto, operationsPageBody, tabCountsDto, tripDetailDto } from '../../../testing/operations';
 import { provideTestApp, signInAs } from '../../../testing/providers';
 import { SessionStore } from '../../core/auth/session.store';
 import { ToastService } from '../../core/notifications/toast.service';
@@ -86,57 +86,16 @@ describe('Operaciones logísticas: registrar viaje y anular', () => {
       http.expectNone((r) => r.url.includes('/manual/'));
     });
 
-    it('abre el diálogo (no una ruta) pidiendo las opciones y, al cerrarlo sin escribir nada, el foco vuelve al botón', fakeAsync(() => {
+    it('lleva a la pantalla propia /operaciones/registrar (no abre el diálogo ni pide nada)', () => {
       init([operationTripDto()]);
-      const button = q<HTMLButtonElement>('[data-testid="register-trip"]')!;
+      const router = TestBed.inject(Router);
 
-      button.focus();
-      button.click();
-      fixture.detectChanges();
-      http.expectOne(MANUAL_URLS.options).flush({ data: manualOptionsDto(), meta: {} });
-      fixture.detectChanges();
-      tick();
-
-      expect(q<HTMLDialogElement>('dialog.reg')!.open).toBeTrue();
-      expect(document.activeElement?.id).toBe('reg-date');
-
-      click('[data-testid="reg-cancel"]');
-      tick();
-      fixture.detectChanges();
-
-      expect(q('dialog.reg')).toBeNull();
-      expect(document.activeElement).toBe(button);
-      flush();
-    }));
-
-    it('un viaje por completar guardado abre su detalle con el formulario de «Completar datos» de la Etapa 1', fakeAsync(() => {
-      init([operationTripDto()]);
       click('[data-testid="register-trip"]');
-      http.expectOne(MANUAL_URLS.options).flush({ data: manualOptionsDto(), meta: {} });
-      fixture.detectChanges();
-      const facade = fixture.debugElement.injector.get(TripRegistrationFacadeToken);
 
-      facade.step.set('saved');
-      facade.outcome.set({
-        created: true,
-        trip: toDetail(manualTripDetailDto({ status: 'PENDING', state_label: 'Por completar', completable: true })),
-        result: { status: 'PENDING', reasonLabel: 'Falta el rendimiento', methodLabel: null, kgCo2: null, counted: false, countedNote: null, completable: true },
-      });
-      fixture.detectChanges();
-      tick();
-
-      expect(text('[data-testid="reg-result"]')).toBe('Por completar: Falta el rendimiento');
-      click('[data-testid="reg-complete"]');
-      fixture.detectChanges();
-
+      expect(router.navigate).toHaveBeenCalledWith(['/operaciones/registrar']);
       expect(q('dialog.reg')).toBeNull();
-      http.expectOne(`${OPERATIONS_URL}/trip-m1`).flush({ data: manualTripDetailDto({ status: 'PENDING', state_label: 'Por completar', completable: true, emissions: null }), meta: {} });
-      http.expectOne(completionUrl('trip-m1')).flush({ data: completionStateDto({ trip_id: 'trip-m1' }), meta: {} });
-      fixture.detectChanges();
-
-      expect(q('[data-testid="completion"]')).not.toBeNull();
-      flush();
-    }));
+      http.expectNone((r) => r.url.includes('/manual/'));
+    });
   });
 
   describe('lista y detalle de un viaje manual', () => {
@@ -179,7 +138,7 @@ describe('Operaciones logísticas: registrar viaje y anular', () => {
 
       expect(trigger.getAttribute('aria-expanded')).toBe('true');
       expect(q('[data-testid="detail-actions"]')!.getAttribute('role')).toBe('menu');
-      expect(qa('[role="menuitem"]').map((b) => b.textContent?.trim())).toEqual(['Duplicar', 'Viaje de regreso', 'Anular viaje']);
+      expect(qa('[role="menuitem"]').map((b) => b.textContent?.trim())).toEqual(['Duplicar', 'Viaje de regreso', 'Editar viaje', 'Anular viaje']);
       expect(q('[data-testid="void-action"]')!.getAttribute('aria-disabled')).toBeNull();
 
       click('[data-testid="open-detail"]', 1);
@@ -228,7 +187,7 @@ describe('Operaciones logísticas: registrar viaje y anular', () => {
       press('ArrowDown');
       expect(document.activeElement).toBe(items[1]);
       press('End');
-      expect(document.activeElement).toBe(items[2]);
+      expect(document.activeElement).toBe(items[items.length - 1]);
       press('ArrowDown');
       expect(document.activeElement).toBe(items[0]);
 
@@ -258,55 +217,30 @@ describe('Operaciones logísticas: registrar viaje y anular', () => {
   });
 
   describe('Duplicar y Viaje de regreso', () => {
-    it('«Duplicar» pide la estructura del viaje y abre el formulario con lo copiado y sin fecha ni energía; el foco vuelve al botón al cerrar', fakeAsync(() => {
+    it('«Duplicar» lleva a «Registrar viaje» con el id del viaje y el modo duplicate (sin abrir ningún diálogo ni pedir nada aquí)', () => {
       init([manualRow()]);
       openDetail(manualTripDetailDto());
-      const trigger = q<HTMLButtonElement>('[data-testid="detail-actions-button"]')!;
+      const router = TestBed.inject(Router);
 
-      trigger.focus();
       openMenu();
       click('[data-testid="duplicate-action"]');
-      http.expectOne(MANUAL_URLS.options).flush({ data: manualOptionsDto(), meta: {} });
-      const template = http.expectOne((r) => r.url === MANUAL_URLS.template('trip-m1'));
 
-      expect(template.request.params.get('mode')).toBe('duplicate');
-      template.flush({ data: manualTemplateDto({ source_trip_id: 'trip-m1' }), meta: {} });
-      http.expectOne((r) => r.url === MANUAL_URLS.vehicles).flush({ data: [manualVehicleDto()], meta: {} });
-      http.expectOne((r) => r.url === MANUAL_URLS.route).flush({ data: routeDto(), meta: {} });
-      fixture.detectChanges();
-      tick();
+      expect(router.navigate).toHaveBeenCalledWith(['/operaciones/registrar'], { queryParams: { from: 'trip-m1', mode: 'duplicate' } });
+      expect(q('dialog.reg')).toBeNull();
+      http.expectNone((r) => r.url.includes('/manual/'));
+    });
 
-      expect(text('[data-testid="reg-banner"]')).toBe('Copiado del viaje M-000123');
-      expect(q<HTMLInputElement>('#reg-vehicle')!.value).toBe('ABC123');
-      expect(q<HTMLInputElement>('#reg-origin')!.value).toBe('Medellín, Antioquia');
-      expect(q<HTMLInputElement>('#reg-date')!.value).toBe('');
-      expect(q<HTMLInputElement>('#reg-value')!.value).toBe('');
-
-      click('[data-testid="reg-cancel"]');
-      tick();
-      fixture.detectChanges();
-
-      expect(document.activeElement).toBe(trigger);
-      flush();
-    }));
-
-    it('«Viaje de regreso» pide el modo return', fakeAsync(() => {
+    it('«Viaje de regreso» lleva a «Registrar viaje» con el id del viaje y el modo return', () => {
       init([manualRow()]);
       openDetail(manualTripDetailDto());
+      const router = TestBed.inject(Router);
 
       openMenu();
       click('[data-testid="return-action"]');
-      http.expectOne(MANUAL_URLS.options).flush({ data: manualOptionsDto(), meta: {} });
-      const template = http.expectOne((r) => r.url === MANUAL_URLS.template('trip-m1'));
 
-      expect(template.request.params.get('mode')).toBe('return');
-      template.flush({ data: manualTemplateDto({ mode: 'return', plate_registered: false }), meta: {} });
-      http.expectOne((r) => r.url === MANUAL_URLS.route).flush({ data: routeDto(), meta: {} });
-      fixture.detectChanges();
-
-      expect(text('[data-testid="reg-banner"]')).toBe('Viaje de regreso de M-000123');
-      flush();
-    }));
+      expect(router.navigate).toHaveBeenCalledWith(['/operaciones/registrar'], { queryParams: { from: 'trip-m1', mode: 'return' } });
+      http.expectNone((r) => r.url.includes('/manual/'));
+    });
   });
 
   describe('Anular viaje', () => {
@@ -398,35 +332,4 @@ describe('Operaciones logísticas: registrar viaje y anular', () => {
       flush();
     }));
   });
-
-  describe('viaje repetido desde la pantalla', () => {
-    it('«Revisar el existente» cierra el formulario y abre el detalle de ese viaje', fakeAsync(() => {
-      init([operationTripDto()]);
-      click('[data-testid="register-trip"]');
-      http.expectOne(MANUAL_URLS.options).flush({ data: manualOptionsDto(), meta: {} });
-      fixture.detectChanges();
-      const facade = fixture.debugElement.injector.get(TripRegistrationFacadeToken);
-
-      facade.candidates.set(toRepeated());
-      facade.step.set('repeated');
-      fixture.detectChanges();
-
-      click('[data-testid="reg-review"]');
-      fixture.detectChanges();
-
-      expect(q('dialog.reg')).toBeNull();
-      http.expectOne(`${OPERATIONS_URL}/trip-9`).flush({ data: manualTripDetailDto({ identity: { ...manualTripDetailDto().identity, id: 'trip-9' } }), meta: {} });
-      fixture.detectChanges();
-
-      expect(q('[data-testid="trip-detail"]')).not.toBeNull();
-      flush();
-    }));
-  });
 });
-
-import { TripRegistrationFacade as TripRegistrationFacadeToken } from './trip-registration.facade';
-import { toTripDetail } from '../../infrastructure/mappers/operations.mappers';
-import { toRepeatedTrips } from '../../infrastructure/mappers/manual-trips.mappers';
-
-const toDetail = (dto: ReturnType<typeof manualTripDetailDto>): ReturnType<typeof toTripDetail> => toTripDetail(dto);
-const toRepeated = (): ReturnType<typeof toRepeatedTrips> => toRepeatedTrips(repeatedDataDto());

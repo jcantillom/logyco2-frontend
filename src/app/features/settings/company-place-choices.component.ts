@@ -8,10 +8,10 @@ import { ResourceStateComponent } from '../../shared/ui/resource-state.component
 import { CompanyPlaceChoicesFacade, PLACE_CHOICES_LIMIT } from './company-place-choices.facade';
 
 /** Elecciones por página: la lista nunca crece sin tope ni lleva scroll propio. */
-export const CHOICES_PAGE_SIZE = 6;
+export const CHOICES_PAGE_SIZE = 3;
 
 /**
- * «Lugares de tu empresa»: lo que la empresa eligió para los textos de lugar ambiguos (texto → municipio, quién y cuándo) con «Deshacer». Deshacer
+ * «Lugares de tu empresa»: lo que la empresa eligió para los textos de lugar ambiguos (texto → municipio, quién y cuándo) con «Quitar selección». Quitarla
  * vale para toda la empresa, así que pide confirmación antes de enviar nada. La pantalla muestra lo que responde el servidor; no elige ni recalcula.
  */
 @Component({
@@ -24,7 +24,7 @@ export const CHOICES_PAGE_SIZE = 6;
       .counter { margin: 10px 0 0; font-size: 0.84rem; color: var(--c-mu); }
       .counter b { color: var(--c-head); font-variant-numeric: tabular-nums; }
       ul.choices { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
-      ul.choices > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 10px 12px; border: 1px solid var(--c-bd); border-radius: var(--radius); }
+      ul.choices > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 8px 12px; border: 1px solid var(--c-bd); border-radius: var(--radius); }
       .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
       .what b { color: var(--c-head); overflow-wrap: anywhere; }
       .what .to { font-size: 0.9rem; color: var(--c-text); }
@@ -47,6 +47,7 @@ export const CHOICES_PAGE_SIZE = 6;
           @if (all.length === 0) {
             <p class="hint" data-testid="place-choices-empty">Tu empresa aún no ha elegido ningún lugar. Aparecen aquí cuando confirmas uno en la revisión de una carga.</p>
           } @else {
+            <p class="hint" data-testid="place-choices-explain"><b>Quitar selección</b> borra la elección para toda tu empresa: ese texto vuelve a quedar sin municipio hasta que elijas otro en la revisión de una carga.</p>
             <ul class="choices" aria-label="Lugares elegidos por tu empresa">
               @for (c of pageItems(); track c.id) {
                 <li [attr.data-testid]="'choice-' + c.id">
@@ -56,7 +57,7 @@ export const CHOICES_PAGE_SIZE = 6;
                     <small>{{ who(c) }}<span aria-hidden="true"> · </span><span class="sr-only">. </span><time [attr.datetime]="c.chosenAt">{{ c.chosenAt | date: 'd MMM y, HH:mm' }}</time></small>
                     @if (c.note; as note) { <small data-testid="choice-note">Nota: {{ note }}</small> }
                   </div>
-                  <button type="button" class="btn btn-secondary btn-sm" data-testid="choice-undo" [disabled]="facade.busy() !== null" [attr.aria-busy]="facade.busy() === c.id" [attr.aria-label]="'Deshacer la elección de ' + c.placeText" (click)="undo(c)">{{ facade.busy() === c.id ? 'Deshaciendo…' : 'Deshacer' }}</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-testid="choice-undo" [disabled]="facade.busy() !== null" [attr.aria-busy]="facade.busy() === c.id" [attr.aria-label]="'Quitar la selección de ' + c.placeText" (click)="undo(c)">{{ facade.busy() === c.id ? 'Quitando…' : 'Quitar selección' }}</button>
                 </li>
               }
             </ul>
@@ -103,7 +104,7 @@ export class CompanyPlaceChoicesComponent {
 
     const { tripsReverted, tripsRecalculated } = o.result;
 
-    return `Deshecho: «${o.choice.placeText}» ya no significa ${o.choice.municipalityName}. ${formatCount(tripsReverted)} ${tripsReverted === 1 ? 'viaje volvió' : 'viajes volvieron'} a quedar sin municipio y ${formatCount(tripsRecalculated)} se ${tripsRecalculated === 1 ? 'volvió' : 'volvieron'} a evaluar.`;
+    return `Selección quitada: «${o.choice.placeText}» ya no significa ${o.choice.municipalityName}. ${formatCount(tripsReverted)} ${tripsReverted === 1 ? 'viaje volvió' : 'viajes volvieron'} a quedar sin municipio y ${formatCount(tripsRecalculated)} se ${tripsRecalculated === 1 ? 'volvió' : 'volvieron'} a evaluar.`;
   });
 
   constructor() {
@@ -119,9 +120,9 @@ export class CompanyPlaceChoicesComponent {
 
   protected async undo(choice: PlaceChoice): Promise<void> {
     const accepted = await this.confirm.confirm({
-      title: 'Deshacer esta elección',
+      title: 'Quitar esta selección',
       message: `«${choice.placeText}» dejará de significar ${choice.municipalityName} para toda tu empresa. Los viajes guardados con esta elección volverán a quedar sin municipio, y sin la distancia que salió de la ruta, hasta que elijas otro. Puedes volver a elegir cuando quieras.`,
-      confirmLabel: 'Deshacer',
+      confirmLabel: 'Quitar selección',
       danger: true,
     });
 

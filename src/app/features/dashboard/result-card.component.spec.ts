@@ -76,6 +76,7 @@ describe('ResultCardComponent', () => {
       render({ byFuel: FUELS, counts: COUNTS });
 
       expect(text('result-value')).toBe('4.972');
+      expect(text('result-total')).toBe('de 5.588 kg');
       expect(text('result-unit')).toBe('kg CO₂');
       expect(text('result-fuel-name')).toBe('Gasolina motor');
       expect(el().querySelectorAll('[data-testid^="result-segment-"]').length).toBe(3);
@@ -91,7 +92,9 @@ describe('ResultCardComponent', () => {
       expect(text('result-fuel-name')).toBe('Gasolina motor');
       tick(1); settle();
       expect(text('result-fuel-name')).toBe('Gas natural');
+      // El titular sigue al combustible que rota; el total del periodo queda como contexto («de N kg»).
       expect(text('result-value')).toBe('2.341');
+      expect(text('result-total')).toBe('de 5.588 kg');
       tick(ROTATION_MS); settle();
       expect(text('result-fuel-name')).toBe('Diésel B2');
       tick(ROTATION_MS); settle();
@@ -170,11 +173,12 @@ describe('ResultCardComponent', () => {
     }));
 
     it('una cifra de 7 dígitos con la unidad no desborda la tarjeta', fakeAsync(() => {
-      render({ byFuel: [{ fuelCode: 'X', name: 'Diésel B2', kgCo2: 3_400_000, consumption: [] }, FUELS[0]], counts: COUNTS });
+      render({ footprint: buildFootprint({ byFuel: [{ fuelCode: 'X', name: 'Diésel B2', kgCo2: 3_400_000, consumption: [] }, FUELS[0]], totals: completeTotals({ kgCo2: 3_404_972 }) }), counts: COUNTS });
       el().style.width = '300px';
       const card = q('.rc')!;
 
       expect(text('result-value')).toBe('3.400.000');
+      expect(text('result-total')).toBe('de 3.404.972 kg');
       expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
       discardPeriodicTasks();
       fixture.destroy();
@@ -185,8 +189,8 @@ describe('ResultCardComponent', () => {
     it('muestra la distancia total en km y la carga transportada en t con la cobertura real de cada una', () => {
       render({ counts: COUNTS });
 
-      expect(text('result-distance')).toBe('Distancia total1.234.567kmen 3.300.000 viajes con distancia');
-      expect(text('result-cargo')).toBe('Carga transportada48,3ten 2.900.000 viajes con carga');
+      expect(text('result-distance')).toBe('Distancia total1.234.567kmen 3.300.000 viajes calculados con distancia');
+      expect(text('result-cargo')).toBe('Carga transportada48,3ten 2.900.000 viajes calculados con carga');
       expect(q('[data-testid="result-totals"]')!.tagName.toLowerCase()).toBe('dl');
     });
 
@@ -283,7 +287,7 @@ describe('ResultCardComponent', () => {
       const section = q('[data-testid="period-result"]')!;
       const extra = q('[data-testid="result-distance-routes"]')!;
 
-      expect(text('result-distance-note')).toBe('en 3.300.000 viajes con distancia');
+      expect(text('result-distance-note')).toBe('en 3.300.000 viajes calculados con distancia');
       expect(extra.textContent).toBe('de ellos 120.000 km calculados por ruta (aprox.)');
       expect(extra.classList).toContain('sr-only');
       expect(section.getAttribute('aria-describedby')).toBe(extra.id);
@@ -460,12 +464,23 @@ describe('ResultCardComponent', () => {
       fixture.destroy();
     }));
 
+    it('la nota «Medido · Estimado» se parte en dos líneas en vez de recortarse con «…»: las dos cifras siguen visibles', fakeAsync(() => {
+      render({ footprint: PARTIAL, counts: COUNTS });
+      el().style.width = '260px';
+      const style = getComputedStyle(q('[data-testid="result-measured"]')!);
+
+      expect(style.whiteSpace).toBe('normal');
+      expect(style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+      discardPeriodicTasks();
+      fixture.destroy();
+    }));
+
     it('un resultado parcial lleva «Parcial» junto al periodo, con la aclaración de que el porcentaje es por viajes', fakeAsync(() => {
       render({ footprint: PARTIAL, counts: COUNTS, periodLabel: 'Oct 2026 a Nov 2026' });
 
       expect(text('result-partial')).toBe('Parcial');
       expect(q('[data-testid="result-partial"]')!.getAttribute('title')).toContain('por cantidad de viajes y no necesariamente representa el porcentaje de emisiones cubiertas');
-      expect(text('result-partial-hint')).toContain('12 de 18 viajes calculados');
+      expect(text('result-partial-hint')).toContain('12 de 18 viajes elegibles calculados');
       discardPeriodicTasks();
       fixture.destroy();
     }));
@@ -576,6 +591,12 @@ describe('ResultCardComponent', () => {
 
       expect(css).toMatch(/\.sub \{[^}]*flex-wrap: nowrap[^}]*white-space: nowrap/);
       expect(css).toMatch(/\.ht \{[^}]*overflow: hidden/);
+    });
+
+    it('el enlace «Metodología» tiene al menos 24 px de alto de zona de toque', () => {
+      render(withMethodology());
+
+      expect(q('[data-testid="result-methodology"]')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
     });
   });
 });

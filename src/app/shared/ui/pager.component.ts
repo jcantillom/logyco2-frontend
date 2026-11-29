@@ -29,6 +29,7 @@ export function pageWindow(current: number, totalPages: number): (number | null)
       .info b { color: var(--c-head); font-variant-numeric: tabular-nums; }
       .size { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
       .size select { padding: 5px 26px 5px 10px; border: 1px solid var(--c-bd); border-radius: 8px; background-color: var(--c-sf); font: inherit; color: var(--c-head); cursor: pointer; }
+      .pager.fixed .nav { margin-left: auto; }
       .nav { display: inline-flex; align-items: center; gap: 4px; }
       .nav button { min-width: 34px; height: 34px; padding: 0 8px; border: 1px solid transparent; border-radius: 9px; background: transparent; font: inherit; font-weight: 600; color: var(--c-head); cursor: pointer; transition: background 0.12s, border-color 0.12s; }
       .nav button:hover:not(:disabled):not([aria-current]) { background: var(--c-s2); border-color: var(--c-bd); }
@@ -42,13 +43,15 @@ export function pageWindow(current: number, totalPages: number): (number | null)
   ],
   template: `
     @if (total() > 0) {
-      <nav class="pager" aria-label="Paginación" data-testid="pager">
+      <nav class="pager" [class.fixed]="!showSizes()" aria-label="Paginación" data-testid="pager">
         <p class="info" role="status" aria-live="polite">Mostrando <b>{{ from() }}–{{ to() }}</b> de <b>{{ total() }}</b></p>
+        @if (showSizes()) {
         <label class="size">Filas por página
           <select aria-label="Filas por página" data-testid="page-size" [value]="pageSize()" (change)="changeSize($event)">
             @for (size of sizes(); track size) { <option [value]="size" [selected]="size === pageSize()">{{ size }}</option> }
           </select>
         </label>
+        }
         @if (totalPages() > 1) {
           <div class="nav">
             <button type="button" aria-label="Primera página" [disabled]="page() <= 1" (click)="go(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" /></svg></button>
@@ -70,6 +73,8 @@ export class PagerComponent {
   readonly pageSize = input.required<number>();
   readonly total = input.required<number>();
   readonly sizes = input<readonly number[]>(PAGE_SIZES);
+  /** `false` cuando el tamaño de página lo decide la pantalla (por el alto disponible) y no la persona. */
+  readonly showSizes = input(true);
   readonly pageChange = output<number>();
   readonly sizeChange = output<number>();
 

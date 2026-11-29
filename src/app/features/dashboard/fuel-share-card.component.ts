@@ -9,7 +9,7 @@ import { NO_CALCULATION, NO_PERIOD_DATA, fuelSlices } from './emissions-charts.v
 const DROP = 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z';
 
 /**
- * Tarjeta «Emisiones por tipo de combustible» (dona con leyenda). Solo cuenta los combustibles del periodo elegido y el total del centro es el de ese
+ * Tarjeta «Emisiones por combustible» (dona con leyenda). Solo cuenta los combustibles del periodo elegido y el total del centro es el de ese
  * periodo. Presentacional: `byFuel` es `null` si aún no se pidió la huella (estado pendiente, sin dibujar nada); con huella pero sin viajes calculados dice por qué
  * (`emptyText`) o «No hay cálculo para este periodo». Un resultado parcial lleva el marcador «Parcial».
  */
@@ -22,7 +22,7 @@ const DROP = 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z';
     <section class="cc" aria-labelledby="fc-title" data-testid="fuel-share-card">
       <header class="hdr">
         <span class="ico chip" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="icon" /></svg></span>
-        <div class="ht"><h2 id="fc-title">Emisiones por tipo de combustible</h2><p>Participación de cada combustible en el periodo elegido</p></div>
+        <div class="ht"><h2 id="fc-title">Emisiones por combustible</h2><p>Participación de cada combustible en el periodo elegido</p></div>
         @if (periodLabel(); as label) { <span class="pchip" data-testid="chart-period">{{ label }}</span> }
         @if (partial()) { <span class="pchip partial" data-testid="chart-partial" [attr.title]="partialHint()">Parcial</span> }
         @if (partialHint()) { <span class="sr-only" data-testid="chart-partial-hint">{{ partialHint() }}</span> }
@@ -32,7 +32,7 @@ const DROP = 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z';
           @case ('error') { <p class="err" role="alert" data-testid="chart-error">No se pudo cargar. <button type="button" (click)="retry.emit()">Reintentar</button></p> }
           @case ('ready') {
             @if (slices().length > 0) {
-              <app-share-donut [slices]="slices()" unit="kg CO₂" title="Emisiones por tipo de combustible" />
+              <app-share-donut [slices]="slices()" unit="kg CO₂" title="Emisiones por combustible" />
             } @else {
               <div class="donut-frame" data-testid="chart-empty">
                 <svg class="ring" viewBox="0 0 112 112" aria-hidden="true" data-testid="donut-frame">

@@ -42,11 +42,13 @@ export function safeHttpUrl(url: string | null): string | null {
   }
 }
 
-/** «6 ejes (3 + 3)» cuando hay vehículo tractor y remolque; «2 ejes» en los demás casos. */
+/** «6 ejes (3 + 3)» cuando hay vehículo tractor y remolque; «2 ejes» en los demás casos; «Sin dato» si la fuente no informa los ejes (C1). */
 export function axlesLabel(vehicle: Pick<FreightVehicle, 'truckAxles' | 'trailerAxles' | 'totalAxles'>): string {
+  if (vehicle.totalAxles === null) return 'Sin dato';
+
   const total = axlesWord(vehicle.totalAxles);
 
-  return vehicle.truckAxles > 0 && vehicle.trailerAxles > 0 ? `${total} (${vehicle.truckAxles} + ${vehicle.trailerAxles})` : total;
+  return vehicle.truckAxles !== null && vehicle.truckAxles > 0 && vehicle.trailerAxles > 0 ? `${total} (${vehicle.truckAxles} + ${vehicle.trailerAxles})` : total;
 }
 
 export interface FactorStatusView {
@@ -70,9 +72,6 @@ export const FACTOR_PILLS: Readonly<Record<FactorVerification, { text: string; b
   NOT_CONFIGURED: { text: 'Sin configurar', badge: 'badge-neutral' },
   INVALID_CONFIGURATION: { text: 'Inválido', badge: 'badge-danger' },
 };
-
-/** Unidad legible: `kg_CO2/gal` → «kg CO₂/gal», `kg_CO2/m3` → «kg CO₂/m³», `km/m3` → «km/m³». */
-export const unitLabel = (unit: string): string => unit.replace('_CO2', ' CO₂').replace(/m3$/, 'm³');
 
 /** Título del volumen estimado según su unidad: «Galones estimados» o «Metros cúbicos estimados». */
 export function volumeTitle(unit: string | null): string {

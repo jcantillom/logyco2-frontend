@@ -20,10 +20,10 @@ describe('ResultCardComponent · reparto por origen (referencia técnica)', () =
     spyOn(window, 'matchMedia').and.returnValue({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as MediaQueryList);
   });
 
-  function render(byOrigin: FootprintByOrigin | null | undefined): void {
+  function render(byOrigin: FootprintByOrigin | null | undefined, totals: Parameters<typeof completeTotals>[0] = {}): void {
     TestBed.configureTestingModule({ imports: [ResultCardComponent] });
     fixture = TestBed.createComponent(ResultCardComponent);
-    fixture.componentRef.setInput('footprint', buildFootprint({ totals: completeTotals({ byOrigin }) }));
+    fixture.componentRef.setInput('footprint', buildFootprint({ totals: completeTotals({ byOrigin, ...totals }) }));
     fixture.detectChanges();
   }
 
@@ -34,6 +34,12 @@ describe('ResultCardComponent · reparto por origen (referencia técnica)', () =
     expect(note.firstChild!.textContent).toBe('Medido 2.499 kg · Estimado 3.089 kg · Estimado (referencia Steer/ANDI) 400 kg');
     expect(note.getAttribute('title')).toContain('De lo estimado, 400 kg CO₂ en 2 viajes usan una referencia teórica (Estimado (referencia Steer/ANDI))');
     expect(q('result-measured-hint')!.textContent).toContain('referencia teórica (Estimado (referencia Steer/ANDI))');
+  });
+
+  it('cada cubeta sale una sola vez: si toda la parte estimada es de referencia, no se repite la cifra con otro rótulo', () => {
+    render({ ...BY_ORIGIN, referenceEstimated: { kgCo2: 3_089.4, trips: 5 }, referenceLabel: 'Estimado (referencia Steer/ANDI y UPME)' }, { measuredKgCo2: 0, estimatedKgCo2: 3_089.4 });
+
+    expect(q('result-measured')!.firstChild!.textContent).toBe('Medido 0 kg · Estimado (referencia Steer/ANDI y UPME) 3.089 kg');
   });
 
   it('el nombre de la fuente lo pone siempre el servidor: otra fuente, otro texto; sin rótulo, uno genérico sin nombre de fuente', () => {

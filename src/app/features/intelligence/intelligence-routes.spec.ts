@@ -35,9 +35,11 @@ describe('rutas de LoGyCO₂ Intelligence en el espacio de la empresa', () => {
     const children = intelligence.children!;
 
     expect(children.map((child) => child.path)).toEqual(['', 'energia', 'costos', '**']);
-    expect(children.find((c) => c.path === 'energia')!.data).toEqual({ section: 'energy', breadcrumb: 'Mercado energético' });
-    expect(children.find((c) => c.path === 'costos')!.data).toEqual({ section: 'costs', breadcrumb: 'Costos de transporte' });
+    expect(children.find((c) => c.path === 'energia')!.data).toEqual({ section: 'energy', breadcrumb: 'Mercado energético', fit: true });
+    expect(children.find((c) => c.path === 'costos')!.data).toEqual({ section: 'costs', breadcrumb: 'Costos de transporte', fit: true });
     expect(children.find((c) => c.path === '')!.pathMatch).toBe('full');
+    // Las tres caben en la zona de contenido sin scroll de página (`fit`); la consola no declara `fit` y mide al menos el alto de la ventana.
+    expect(children.find((c) => c.path === '')!.data).toEqual({ fit: true });
     expect(children.find((c) => c.path === '**')!.redirectTo).toBe('');
   });
 });

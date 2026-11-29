@@ -20,7 +20,7 @@ import { VehiclesFacade } from './vehicles.facade';
   styles: [':host { display: block; }'],
   template: `
     <div class="page">
-      <app-page-hero title="Mis vehículos" subtitle="Los vehículos de tu empresa y sus características." />
+      <app-page-hero title="Mis vehículos" subtitle="Los vehículos de tu empresa y sus características." [dense]="true" [art]="false" />
 
       <app-vehicle-inventory [source]="facade" (view)="openDetail($event.event, $event.vehicle)" (register)="openForm($event, null)" (efficiency)="openEfficiency($event.event, $event.vehicle)" (ficha)="openFicha($event)" [canEstimate]="estimation.canEstimate()" [estimateOff]="estimation.modeOff()" (estimate)="openEstimation($event)" />
     </div>

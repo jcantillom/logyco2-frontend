@@ -54,8 +54,8 @@ const CARGO_OPTIONS: Readonly<Record<CargoUnitMode, Option<CargoUnitMode>>> = {
           @if (!s.platformEnabled) { <p class="hint" data-testid="settings-platform-off">La estimación del rendimiento no está disponible en la plataforma por ahora: el modo que elijas se aplicará cuando lo esté.</p> }
 
           @for (attempt of [facade.saveFailures()]; track attempt) {
-          <fieldset [disabled]="!facade.canManage() || facade.saving()" data-testid="settings-mode">
-            <legend>Rendimiento de los vehículos al importar</legend>
+          <fieldset [disabled]="!facade.canManage() || facade.saving()" data-testid="settings-mode" role="radiogroup" aria-labelledby="est-mode-legend">
+            <legend id="est-mode-legend">Rendimiento de los vehículos al importar</legend>
             @for (o of modes(s.modeOptions); track o.value) {
               <label class="opt">
                 <input type="radio" name="est-mode" [value]="o.value" [checked]="s.mode === o.value" (change)="setMode(o)" />
@@ -67,8 +67,8 @@ const CARGO_OPTIONS: Readonly<Record<CargoUnitMode, Option<CargoUnitMode>>> = {
           }
 
           @for (attempt of [facade.saveFailures()]; track attempt) {
-          <fieldset [disabled]="!facade.canManage() || facade.saving()" data-testid="settings-cargo">
-            <legend>Carga declarada en kilogramos</legend>
+          <fieldset [disabled]="!facade.canManage() || facade.saving()" data-testid="settings-cargo" role="radiogroup" aria-labelledby="cargo-mode-legend">
+            <legend id="cargo-mode-legend">Carga declarada en kilogramos</legend>
             @for (o of cargoModes(s.cargoUnitOptions); track o.value) {
               <label class="opt">
                 <input type="radio" name="cargo-mode" [value]="o.value" [checked]="s.cargoUnitMode === o.value" (change)="setCargo(o)" />

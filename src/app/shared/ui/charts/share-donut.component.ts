@@ -4,7 +4,6 @@ import { ShareSlice } from './share-chart';
 
 const RADIUS = 40;
 /** Grosor del anillo (unidades del viewBox): delgado para que el hueco central (≈ 66 de 112) aloje el total. */
-const STROKE = 14;
 /** Ancho útil del total en el hueco (unidades) y tamaño máximo/mínimo de su letra; el ancho de un dígito tabular ≈ 0,62 em. */
 const TOTAL_BOX = 56;
 const TOTAL_MAX = 18;

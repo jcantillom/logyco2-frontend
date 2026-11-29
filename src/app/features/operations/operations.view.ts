@@ -1,17 +1,28 @@
 import { AppError } from '../../core/errors/app-error';
-import { CappedCount, OperationsView, TripDetail, TripPlace, TripQuantity, TripStatus } from '../../domain/models/operations';
+import { CappedCount, DedupFilter, OperationsView, TripDetail, TripPlace, TripQuantity, TripStatus } from '../../domain/models/operations';
 import { unitLabel } from '../../shared/ui/footprint.format';
-import { placeText } from '../quality/duplicates.view';
+import { placeText } from '../imports/duplicates.view';
 import { BASIS_LABELS, ORIGIN_LABELS } from '../vehicles/vehicle-efficiency.view';
 import { FUEL_LABELS } from '../vehicles/vehicles.labels';
 
 export const NONE = '—';
+
+export const FIT_MIN_ROWS = 5;
+export const FIT_MAX_ROWS = 50;
+
+/** «Ajustar a la pantalla»: filas que caben en `available` px (el espacio de la tarjeta de la lista sin el paginador), descontada la cabecera. Entre 5 y 50. */
+export function fitPageSize(available: number, headerHeight: number, rowHeight: number): number {
+  if (!(available > 0) || !(rowHeight > 0)) return FIT_MIN_ROWS;
+
+  return Math.min(FIT_MAX_ROWS, Math.max(FIT_MIN_ROWS, Math.floor((available - Math.max(0, headerHeight)) / rowHeight)));
+}
 
 const COUNT = new Intl.NumberFormat('es-CO');
 const DISTANCE = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 });
 const TONS = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 const KG = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 3 });
 const FACTOR = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 6 });
+const QUANTITY = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 4 });
 const DAY = new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 const MOMENT = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -31,12 +42,18 @@ export const STATUS_OPTIONS: readonly { readonly value: 'CALCULATED' | 'PENDING'
 ];
 
 /** Qué viajes entran: los que cuentan por defecto y, con un filtro explícito, los demás con su estado (nunca suman). */
-export const DEDUP_OPTIONS: readonly { readonly value: 'counted' | 'duplicates' | 'held' | 'all_states'; readonly label: string }[] = [
+export const DEDUP_OPTIONS: readonly { readonly value: DedupFilter; readonly label: string }[] = [
   { value: 'counted', label: 'Solo los que cuentan' },
   { value: 'duplicates', label: 'Duplicados confirmados' },
+  { value: 'auto_resolved', label: 'Resueltos automáticamente' },
   { value: 'held', label: 'Posibles duplicados retenidos' },
   { value: 'all_states', label: 'Todos, con su estado' },
 ];
+
+/** Etiqueta de estado de la fila: un duplicado que resolvió el sistema se distingue del confirmado por una persona; el resto, la del servidor. */
+export const AUTO_RESOLVED_LABEL = 'Resuelto automáticamente';
+export const AUTO_RESOLVED_HINT = 'El sistema lo resolvió solo: es el mismo viaje repetido y no suma a tus totales.';
+export const stateLabelText = (stateLabel: string, autoResolved: boolean): string => (autoResolved ? AUTO_RESOLVED_LABEL : stateLabel);
 
 export type Tone = 'success' | 'warning' | 'danger' | 'info';
 
@@ -113,7 +130,7 @@ export const routeText = (origin: TripPlace, destination: TripPlace): string => 
 export const quantityText = (value: TripQuantity): string => {
   if (value.quantity === null) return NONE;
 
-  const amount = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 4 }).format(value.quantity);
+  const amount = QUANTITY.format(value.quantity);
 
   return value.unit ? `${amount} ${unitLabel(value.unit)}` : amount;
 };

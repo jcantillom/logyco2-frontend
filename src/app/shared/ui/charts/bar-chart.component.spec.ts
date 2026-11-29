@@ -213,4 +213,30 @@ describe('BarChartComponent', () => {
       expect(el().scrollWidth).toBeLessThanOrEqual(el().clientWidth);
     });
   });
+
+  describe('labelExtremes (solo máximo y última barra con cifra)', () => {
+    const TWELVE: BarDatum[] = Array.from({ length: 12 }, (_, i) => ({ label: `M${i + 1}`, value: i === 3 ? 90_000 : 1_000 + i * 100 }));
+
+    it('por defecto todas las barras llevan cifra (Reportes y Mis emisiones no cambian)', () => {
+      render(TWELVE);
+
+      expect(qa('[data-testid="bar-value"]').length).toBe(12);
+    });
+
+    it('con la opción solo rotula la máxima y la más reciente, en horizontal, y las demás conservan su title y la tabla accesible', () => {
+      render(TWELVE, { labelExtremes: true });
+      const values = qa('[data-testid="bar-value"]');
+
+      expect(values.map((t) => t.textContent)).toEqual(['90.000', '2.100']);
+      expect(values.every((v) => v.getAttribute('transform') === null)).toBeTrue();
+      expect(qa('[data-testid="bar"] title').length).toBe(12);
+      expect(qa('[data-testid="bar-table"] tbody tr').length).toBe(12);
+    });
+
+    it('si la máxima es también la última, rotula una sola barra', () => {
+      render([{ label: 'A', value: 10 }, { label: 'B', value: 50 }], { labelExtremes: true });
+
+      expect(qa('[data-testid="bar-value"]').map((t) => t.textContent)).toEqual(['50']);
+    });
+  });
 });

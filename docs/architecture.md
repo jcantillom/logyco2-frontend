@@ -117,7 +117,7 @@ Reglas de dependencia observadas [V por grep de imports]:
 | `infrastructure/**` importa de `core` únicamente: `config/app-config` y `http/api-envelope` | Cumple, con matiz: `infrastructure → core` (el "núcleo" actúa como shared-kernel) |
 | `shared/**` importa de `core` y `domain`; además `shared/layouts/shell.component.ts` importa de `features` (`HomeFacade` y `OrganizationLogoStore`) | Desvío de la regla `shared` ← `features` [V]; los layouts son "smart" (ver hallazgos) |
 | Los componentes no usan `HttpClient` ni URLs (README) | [V] `HttpClient` solo se inyecta en `ApiClient` (`infrastructure/http/api-client.ts`); `app.config.ts` solo llama `provideHttpClient`; `http-error-mapper` usa solo el tipo `HttpErrorResponse`. Ningún `@Directive`/`@Pipe` propio |
-| No hay regla ESLint que haga cumplir los límites de capa | **Gap**, ver hallazgo H-A3 |
+| Regla ESLint de límites de capa | `no-restricted-imports` en `eslint.config.js` para `domain`, `core` y `features` (specs y fixtures exentos); `shared` ← `features` (shell) sigue pendiente, ver [architecture-review-frontend.md](architecture-review-frontend.md) |
 
 Flujo típico de una lectura real (ejemplo organizaciones):
 `CompanyProfileComponent` → `HomeFacade.load()` → `OrganizationsRepository.get(id)` (token DI abstracto) → `HttpOrganizationsRepository` → `ApiClient.get('/organizations/{id}')` → `authInterceptor` (Bearer) → red → `errorInterceptor` → `toOrganization` → `ScopedResource.data` (señal) → plantilla.
@@ -173,12 +173,12 @@ Todo `loadComponent` es lazy; solo `ShellComponent`, `PLATFORM_ROUTES` y los gua
 | `vehiculos` | `vehicles:read` | Mis vehículos | `VehiclesComponent` (feature `vehicles`; `wide`) |
 | `cargas` | `imports:create` | Cargar información | `ImportsComponent` (feature `imports`; `wide`) |
 | `conciliacion` | `indicators:read` | Conciliación | `ComingSoonComponent` («Conciliación y calidad de datos») |
-| `calidad` | `imports:create` | Calidad de datos | `QualityComponent` (feature `quality`; `wide`) |
+| `calidad` | — | — | `redirectTo` (función): `?tab=compartidas` → `/mi-empresa?tab=links&sub=compartidas`; si no → `/cargas?revisar=duplicados` (solo conserva `import_file_id`). El módulo «Calidad de datos» ya no existe |
 | `analisis` | `indicators:read` | Análisis de emisiones | `ComingSoonComponent` («Análisis de emisiones») |
 | `ayuda` | — | Ayuda y soporte | `ComingSoonComponent` («Ayuda y soporte») |
 | `evidencias` | `indicators:read` | Evidencias | `ComingSoonComponent` («Evidencias y trazabilidad») |
-| `emisiones` | `indicators:read` | Emisiones | `ComingSoonComponent` («Emisiones») |
-| `reportes` | `reports:read` | Reportes | `ComingSoonComponent` («Reportes y versiones») |
+| `emisiones` | `indicators:read` | Mis emisiones | `MyEmissionsComponent` (`features/my-emissions`, `wide`) |
+| `reportes` | `reports:read` | Reportes | `ReportsComponent` (`features/reports`, `fit`; ver [features/reports.md](features/reports.md)) |
 | `reduccion` | `indicators:read` | Planes de reducción | `ComingSoonComponent` («Planes de reducción») |
 | `intelligence` | `sector_reports:read` | LoGyCO₂ Intelligence | `IntelligenceComponent` |
 | `configuracion` | — | Configuración | `SettingsComponent` |
@@ -187,7 +187,7 @@ Todo `loadComponent` es lazy; solo `ShellComponent`, `PLATFORM_ROUTES` y los gua
 
 ### Hijos de `/plataforma` (`src/app/features/platform/platform.routes.ts`, `PLATFORM_ROUTES`)
 
-`''`→redirect `resumen`; `resumen`; `organizaciones` (+`:id`); `usuarios` (+`:id`); `metricas`→redirect `resumen`; `configuracion`; `estado`; `superadministradores` (+`:id`); `roles` (+`matriz`); `auditoria`; `calculo-emisiones` (`EmissionsComponent`, ver [features/emissions.md](features/emissions.md)); `metodologias`→redirect `calculo-emisiones`; `intelligence/{energia,costos,fuentes}`; `vehiculos`, `operaciones`, `cargas`, `calidad` y `reportes` (estas cinco renderizan `ComingSoonComponent`, ver [features/system.md](features/system.md)); `**`→redirect `resumen`. Todos lazy con `data.breadcrumb`. No llevan guard propio: dependen del guard del padre `/plataforma`. [V]
+`''`→redirect `resumen`; `resumen`; `organizaciones` (+`:id`); `usuarios` (+`:id`); `metricas`→redirect `resumen`; `configuracion`; `estado`; `superadministradores` (+`:id`); `roles` (+`matriz`); `auditoria`; `calculo-emisiones` (`EmissionsComponent`, ver [features/emissions.md](features/emissions.md)); `metodologias`→redirect `calculo-emisiones`; `intelligence/{energia,costos,fuentes}`; `vehiculos`, `operaciones`, `cargas`, `calidad` (`reportes` ya es real en la empresa; estas cuatro renderizan `ComingSoonComponent`, ver [features/system.md](features/system.md)); `**`→redirect `resumen`. Todos lazy con `data.breadcrumb`. No llevan guard propio: dependen del guard del padre `/plataforma`. [V]
 
 ### Guards (detalle en [core.md](core.md))
 

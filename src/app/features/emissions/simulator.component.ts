@@ -4,7 +4,8 @@ import { EmissionFactor } from '../../domain/models/emissions';
 import { CalcSceneComponent } from './calc-scene.component';
 import { CardHeadComponent } from './card-head.component';
 import { EmissionsFacade } from './emissions.facade';
-import { BLOCKED_REASON, formatFixed2, formatReceived, shortFuelName, unitLabel, volumeNoun, volumeTitle } from './emissions.format';
+import { BLOCKED_REASON, formatFixed2, formatReceived, shortFuelName, volumeNoun, volumeTitle } from './emissions.format';
+import { unitLabel } from '../../shared/ui/footprint.format';
 import { MAX_DISTANCE_KM, MAX_EFFICIENCY, parseDecimal, positiveDecimal } from './emissions.validators';
 import { GlyphComponent } from './glyph.component';
 
@@ -19,7 +20,7 @@ export const MIN_TRUCK_ANIMATION_MS = 1100;
   imports: [ReactiveFormsModule, CardHeadComponent, GlyphComponent, CalcSceneComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
-    :host { display: block; min-width: 0; }
+    :host { display: block; min-width: 0; container: sim / inline-size; }
     section { display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding: clamp(10px, 1.6vh, 16px) clamp(12px, 1.3vw, 18px); border-radius: 16px; }
     .fuelbox { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
     .seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--c-bd); border-radius: 10px; background: var(--c-s2); }
@@ -66,15 +67,16 @@ export const MIN_TRUCK_ANIMATION_MS = 1100;
     @keyframes reveal { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
     @keyframes spin { to { transform: rotate(360deg); } }
     /* Tablero de una pantalla: el panel de resultados mide lo mismo con cualquier contenido (los textos largos van en «¿Por qué?» y la ayuda oculta). */
-    @media (min-width: 1200px) and (min-height: 700px) {
+    @media (min-height: 700px) {
       .results, .errline { height: clamp(60px, 10vh, 104px); }
     }
-    @media (max-width: 1199px) { .results { grid-template-columns: 1fr; gap: 12px; } .tile + .tile { border-left: 0; } .scene { min-height: 9.5rem; } }
-    @media (max-width: 640px) { form { grid-template-columns: 1fr; } .go { width: 100%; } }
+    /* El ancho que importa es el de la tarjeta (comparte la vista con las fórmulas y el factor), no el de la ventana. */
+    @container sim (max-width: 620px) { form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .go { grid-column: 1 / -1; width: 100%; } .tile > app-glyph { display: none; } .tile { padding: 2px 8px; } }
+    @container sim (max-width: 420px) { form { grid-template-columns: 1fr; } .results { grid-template-columns: 1fr; gap: 12px; height: auto; } .tile + .tile { border-left: 0; } .scene { min-height: 9.5rem; } }
   `],
   template: `
     <section class="card" aria-labelledby="calculator-title" data-testid="section-calculator">
-      <app-card-head icon="calculator" titleId="calculator-title" title="Simula las emisiones de un recorrido" subtitle="Ingresa la distancia y el rendimiento para estimar el consumo y las emisiones de CO₂.">
+      <app-card-head icon="calculator" titleId="calculator-title" title="Simula las emisiones de un recorrido">
         <div class="fuelbox">
           <div class="seg" role="group" aria-label="Combustible">
             @for (f of fuels(); track f.fuelCode) {

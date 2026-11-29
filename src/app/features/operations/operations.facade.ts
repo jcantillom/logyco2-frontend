@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, Subscription, debounceTime, filter, finalize, map } from 'rxjs';
+import { Subject, Subscription, catchError, concat, EMPTY, debounceTime, filter, finalize, map, of, switchMap } from 'rxjs';
 import { AccessPolicy } from '../../core/auth/access-policy';
 import { toAppError } from '../../core/errors/http-error-mapper';
 import { AppError } from '../../core/errors/app-error';
@@ -16,12 +16,14 @@ import { OperationsRepository } from '../../domain/repositories/operations.repos
 import { PeriodSelection, samePeriod } from '../dashboard/imports-overview.facade';
 import { saveFile } from '../imports/save-file';
 import { OperationExportsFacade } from './operation-exports.facade';
+import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/timing';
 
-/** Viajes por página: 10 por defecto (la vista cabe sin scroll); 50 es el máximo que el servidor admite sin configuración propia. */
-export const OPERATIONS_PAGE_SIZES: readonly number[] = [8, 10, 25, 50];
-export const OPERATIONS_DEFAULT_PAGE_SIZE = 8;
+/** Viajes por página: 15 por defecto (decisión del responsable; a 1280×800 la página crece, ver docs); 50 es el máximo que el servidor admite sin configuración propia. */
+export const OPERATIONS_PAGE_SIZES: readonly number[] = [10, 15, 25, 50];
+export const OPERATIONS_DEFAULT_PAGE_SIZE = 15;
+/** Valor de `limit` en la URL (y del selector) para «Ajustar a la pantalla»: la pantalla calcula cuántas filas caben. */
+export const OPERATIONS_FIT_PARAM = 'auto';
 /** Espera tras la última tecla antes de pedir la búsqueda al servidor. */
-export const SEARCH_DEBOUNCE_MS = 300;
 /** El servidor rechaza búsquedas de menos de 2 caracteres o de más de 100. */
 export const SEARCH_MIN_LENGTH = 2;
 export const SEARCH_MAX_LENGTH = 100;
@@ -32,10 +34,10 @@ export type StatusFilter = Exclude<TripStatus, 'DUPLICATE'>;
 
 export const VIEWS: readonly OperationsView[] = ['all', 'calculated', 'pending', 'issues', 'shared'];
 const STATUSES: readonly StatusFilter[] = ['CALCULATED', 'PENDING', 'BLOCKED'];
-const DEDUPS: readonly DedupFilter[] = ['counted', 'duplicates', 'held', 'all_states'];
+const DEDUPS: readonly DedupFilter[] = ['counted', 'duplicates', 'auto_resolved', 'held', 'all_states'];
 const FUELS: readonly string[] = ['DIESEL', 'GASOLINE', 'NATURAL_GAS', 'ELECTRIC', 'HYBRID', 'OTHER'];
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Lo mínimo que se lee de los parámetros de la URL (`ParamMap` lo cumple). */
 export interface ParamSource {
@@ -43,7 +45,7 @@ export interface ParamSource {
 }
 
 /**
- * Estado de la vista «Operaciones logísticas» de la empresa activa: filtros, pila de cursores, listado, conteos de las pestañas y detalle bajo demanda.
+ * Estado de la vista «Viajes» de la empresa activa: filtros, pila de cursores, listado, conteos de las pestañas y detalle bajo demanda.
  *
  * - Todo lo entrega el servidor; aquí no se calcula nada ambiental.
  * - Cualquier cambio de filtro, de pestaña o de tamaño vuelve a la primera página y descarta el total conocido (un cursor solo vale con los mismos filtros).
@@ -77,6 +79,8 @@ export class OperationsFacade {
   readonly searchText = signal('');
   readonly query = signal('');
   readonly pageSize = signal(OPERATIONS_DEFAULT_PAGE_SIZE);
+  /** «Ajustar a la pantalla»: `pageSize` es entonces el número de filas que caben (lo calcula la pantalla; mientras no lo mide, el de por defecto). */
+  readonly fitMode = signal(false);
   /** Cursores de las páginas visitadas: la última es la actual y «Anterior» la quita. Solo se conserva la página visible. */
   readonly cursors = signal<readonly (string | null)[]>([null]);
   /** Total de la primera página (las siguientes no lo traen): se conserva mientras no cambien los filtros. */
@@ -136,7 +140,7 @@ export class OperationsFacade {
       to: period === 'ALL' ? null : period.to,
       dedup: this.dedup() === 'counted' ? null : this.dedup(),
       q: this.query() || null,
-      limit: this.pageSize() === OPERATIONS_DEFAULT_PAGE_SIZE ? null : String(this.pageSize()),
+      limit: this.fitMode() ? OPERATIONS_FIT_PARAM : this.pageSize() === OPERATIONS_DEFAULT_PAGE_SIZE ? null : String(this.pageSize()),
     };
   });
 
@@ -169,6 +173,7 @@ export class OperationsFacade {
     const dedup = params.get('dedup') as DedupFilter | null;
     const q = params.get('q') ?? '';
     const limit = Number(params.get('limit'));
+    const fit = params.get('limit') === OPERATIONS_FIT_PARAM;
 
     this.view.set(view && VIEWS.includes(view) ? view : 'all');
     this.status.set(status && STATUSES.includes(status) && this.view() === 'all' ? status : null);
@@ -178,6 +183,7 @@ export class OperationsFacade {
     this.dedup.set(dedup && DEDUPS.includes(dedup) ? dedup : 'counted');
     this.searchText.set(q.slice(0, SEARCH_MAX_LENGTH));
     this.query.set(this.normalizeQuery(q));
+    this.fitMode.set(fit);
     this.pageSize.set(OPERATIONS_PAGE_SIZES.includes(limit) ? limit : OPERATIONS_DEFAULT_PAGE_SIZE);
     this.cursors.set([null]);
     this.total.set(null);
@@ -276,7 +282,23 @@ export class OperationsFacade {
   }
 
   setPageSize(size: number): void {
-    if (!OPERATIONS_PAGE_SIZES.includes(size) || size === this.pageSize()) return;
+    if (!OPERATIONS_PAGE_SIZES.includes(size)) return;
+
+    this.fitMode.set(false);
+    if (size === this.pageSize()) return;
+
+    this.pageSize.set(size);
+    this.firstPage(false);
+  }
+
+  /** Elige «Ajustar a la pantalla»: sigue con el tamaño actual hasta que la pantalla mida; no pide nada por sí misma. */
+  setFitMode(): void {
+    this.fitMode.set(true);
+  }
+
+  /** Tamaño medido por la pantalla: solo en modo ajuste y solo si cambió (no hay petición si es el mismo). */
+  applyFitSize(size: number): void {
+    if (!this.fitMode() || size === this.pageSize()) return;
 
     this.pageSize.set(size);
     this.firstPage(false);
@@ -413,6 +435,7 @@ export class OperationsFacade {
                     distanceKm: trip.distanceKm,
                     fuelType: trip.fuelType,
                     dedupStatus: trip.dedup.status,
+                    autoResolved: trip.dedup.evidence?.auto === true,
                     corrected: trip.corrected !== null,
                   }
                 : row,
@@ -489,7 +512,17 @@ export class OperationsFacade {
 
     if (!organizationId) return this.summary.reset();
 
-    this.summary.load(this.repository.summary(organizationId, this.filter()), { keepData: true });
+    const current = this.filter();
+    // Dos tiempos: primero el conteo acotado (rápido, no frena nada); si alguna pestaña llegó acotada («10.000+») se pide el exacto y lo reemplaza. Si falla, queda el acotado.
+    const counts$ = this.repository.summary(organizationId, current).pipe(
+      switchMap((bounded) =>
+        Object.values(bounded).some((count) => count.capped)
+          ? concat(of(bounded), this.repository.summary(organizationId, current, true).pipe(catchError(() => EMPTY)))
+          : of(bounded),
+      ),
+    );
+
+    this.summary.load(counts$, { keepData: true });
   }
 
   /** Periodos y archivos de carga salen del módulo de cargas: sin ese permiso no se ofrecen (el resto de la pantalla no los necesita). */
@@ -520,6 +553,7 @@ export class OperationsFacade {
     this.searchText.set('');
     this.query.set('');
     this.pageSize.set(OPERATIONS_DEFAULT_PAGE_SIZE);
+    this.fitMode.set(false);
     this.cursors.set([null]);
     this.total.set(null);
     this.selectedId.set(null);

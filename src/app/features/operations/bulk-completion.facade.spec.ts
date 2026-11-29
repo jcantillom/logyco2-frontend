@@ -4,11 +4,11 @@ import { buildUser, membership, ORG_COORDINADORA, ORG_ENVIA } from '../../../tes
 import { COMPLETIONS_URL, OPERATIONS_URL, bulkApplyDto, bulkPreviewDto, completionPlateDto, completionPlatesBody, operationTripDto } from '../../../testing/operations';
 import { provideTestApp, signInAs } from '../../../testing/providers';
 import { SessionStore } from '../../core/auth/session.store';
-import { OrganizationContext } from '../../core/org/organization-context';
 import { CompletionPlate } from '../../domain/models/operations';
 import { toCompletionPlatesPage, toOperationTrip } from '../../infrastructure/mappers/operations.mappers';
 import { BULK_PAGE_SIZE, BulkCompletionFacade } from './bulk-completion.facade';
 import { OperationsFacade } from './operations.facade';
+import { switchCompany } from '../../../testing/switch-company';
 
 describe('BulkCompletionFacade', () => {
   let http: HttpTestingController;
@@ -319,7 +319,7 @@ describe('BulkCompletionFacade', () => {
     facade.setEntry(plate(1), { value: '8', unit: 'km/gal' });
     facade.review();
     preview().flush({ data: bulkPreviewDto(), meta: {} });
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
 
     expect(facade.open()).toBeFalse();
     expect(facade.entries().size).toBe(0);

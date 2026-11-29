@@ -1,4 +1,4 @@
-import { CandidateDecision, ColumnRequirement, ImportFormat, ImportStatus, IssueSeverity, VehiclesDetected } from '../../domain/models/imports';
+import { CandidateDecision, ColumnRequirement, ImportFormat, ImportHeadline, ImportOutcome, ImportStatus, IssueSeverity, VehiclesDetected } from '../../domain/models/imports';
 import { Label } from '../../shared/ui/labels';
 
 const PHASES: Readonly<Record<string, string>> = {
@@ -83,6 +83,8 @@ export const vehiclesSummary = (counts: VehiclesDetected): string => `${counts.n
 export const hasVehiclesToReview = (counts: VehiclesDetected | undefined): counts is VehiclesDetected => !!counts && counts.new + counts.changed > 0;
 
 const COUNT = new Intl.NumberFormat('es-CO');
+const SIZE_SHORT = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 });
+const SIZE_WHOLE = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
 
 /** Cifra con separador de miles (512.340): las cargas pueden tener cientos de miles de filas. */
 export const formatCount = (value: number): string => COUNT.format(value);
@@ -94,6 +96,30 @@ export function share(part: number, total: number): number {
   if (part >= total) return 100;
 
   return Math.min(99, Math.max(1, Math.round((part / total) * 100)));
+}
+
+/** Lo que muestra el resultado de una carga: viajes con CO₂ calculado, de ellos los de rendimiento estimado, por completar y los que no entran al inventario. */
+export interface ImportResult {
+  readonly calculated: number;
+  readonly estimated: number;
+  readonly pending: number;
+  readonly retained: number;
+  /** Viajes que pueden entrar al inventario (calculados + por completar): el denominador del porcentaje. */
+  readonly total: number;
+}
+
+/**
+ * Resultado de una carga. Con `outcome` (los viajes ya calculados) es el real: calculados ÷ (calculados + por completar), igual que la cobertura del Resumen; los duplicados y
+ * retenidos quedan fuera del denominador y se muestran aparte. Sin él (la carga aún no tiene viajes) es la foto de la revisión: consumo real + estimado sobre las filas leídas.
+ */
+export function importResult(headline: ImportHeadline, outcome?: ImportOutcome): ImportResult {
+  if (outcome && outcome.calculated + outcome.pending + outcome.blocked > 0) {
+    const pending = outcome.pending + outcome.blocked;
+
+    return { calculated: outcome.calculated, estimated: outcome.referenceEstimated, pending, retained: outcome.held + outcome.duplicate, total: outcome.calculated + pending };
+  }
+
+  return { calculated: headline.realConsumption + headline.estimatedConsumption, estimated: 0, pending: headline.pending, retained: 0, total: headline.rowsRead };
 }
 
 const SIZE_UNITS = ['KB', 'MB', 'GB'] as const;
@@ -110,13 +136,14 @@ export function formatSize(bytes: number): string {
     unit++;
   }
 
-  return `${new Intl.NumberFormat('es-CO', { maximumFractionDigits: value < 10 ? 1 : 0 }).format(value)} ${SIZE_UNITS[unit]}`;
+  return `${(value < 10 ? SIZE_SHORT : SIZE_WHOLE).format(value)} ${SIZE_UNITS[unit]}`;
 }
 
 /** Acción concreta, en lenguaje llano, para cada motivo por el que un viaje queda pendiente; el motivo mismo lo redacta el servidor. */
 const PENDING_ACTIONS: Readonly<Record<string, string>> = {
+  DISTANCE_REQUIRED_INTRAMUNICIPAL: 'Declara los km recorridos del viaje (mismo municipio): la plataforma no calcula ni supone una distancia dentro de un municipio.',
   MISSING_DISTANCE_WITH_ROUTE: 'Revisa el municipio de origen y destino, o agrega la distancia en km del viaje.',
-  DISTANCE_WITHOUT_EFFICIENCY: 'Agrega el rendimiento del vehículo (km por galón, litro o m³).',
+  DISTANCE_WITHOUT_EFFICIENCY: 'Agrega el rendimiento del vehículo (km/gal, km/l o km/m³ en gas natural).',
   MISSING_ENERGY_DATA: 'Agrega el consumo de combustible, o la distancia y el rendimiento.',
   MISSING_UNIT: 'Indica la unidad correcta (gal, l, m3 o kWh).',
   UNSUPPORTED_UNIT: 'Indica la unidad correcta (gal, l, m3 o kWh).',

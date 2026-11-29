@@ -2,6 +2,8 @@ import { AppError } from '../../core/errors/app-error';
 import { AppliedToPending, EfficiencyBasis, EfficiencyDeclaration, EfficiencyEstimate, EfficiencyOrigin, EfficiencyRecord, EstimateApplyResult, EstimateCounts, EstimatePreview, FichaCounts } from '../../domain/models/vehicle-efficiency';
 import { Label } from '../../shared/ui/labels';
 import { unitLabel } from '../../shared/ui/footprint.format';
+import { formatDecimal } from '../../shared/ui/number-format';
+import { plural } from '../../shared/ui/plural';
 
 const NUMBER = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 4 });
 const COUNT = new Intl.NumberFormat('es-CO');
@@ -38,6 +40,9 @@ export const rawEfficiencyText = (value: string, unit: string): string => `${val
 
 export const efficiencyText = (value: number, unit: string): string => `${NUMBER.format(value)} ${unitLabel(unit)}`;
 
+/** Para la lista: a lo sumo 2 decimales («6,91 km/gal»); el detalle y el diálogo muestran la precisión completa con `efficiencyText`. */
+export const efficiencyListText = (value: number, unit: string): string => `${formatDecimal(value, 2)} ${unitLabel(unit)}`;
+
 /** «15/03/2026» de una fecha o instante ISO (cuenta solo el día); sin fecha, «—». */
 export function dayText(iso: string | null): string {
   if (!iso) return NONE;
@@ -54,7 +59,6 @@ export const provenanceText = (origin: EfficiencyOrigin, basis: EfficiencyBasis 
 export const recordLine = (record: EfficiencyRecord): string =>
   [efficiencyText(record.value, record.unit), provenanceText(record.origin, record.basis), record.measuredOn ? `medido el ${dayText(record.measuredOn)}` : null].filter(Boolean).join(' · ');
 
-export const plural = (count: number, one: string, many: string): string => `${COUNT.format(count)} ${count === 1 ? one : many}`;
 
 /** Lo que el servidor hizo con los pendientes: sus números, sin cálculos de la pantalla. `recalculated` acumula las llamadas de «Continuar». */
 export function appliedText(applied: AppliedToPending, recalculated = applied.tripsRecalculated): string {

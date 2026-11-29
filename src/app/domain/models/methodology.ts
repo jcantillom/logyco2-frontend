@@ -41,6 +41,10 @@ export interface DataOriginShare {
 
 /** Indicador 2: cobertura del inventario. Retenidos, duplicados y anulados van aparte y fuera del denominador. */
 export interface InventoryCoverage {
+  /** Todas las filas de las cargas completadas; `null` si el servidor no lo envía. */
+  readonly processedTrips: number | null;
+  /** Repetidos resueltos automáticamente que no cuentan; `null` si el servidor no lo envía. */
+  readonly repeatedResolvedTrips: number | null;
   readonly eligibleTrips: number;
   readonly calculatedTrips: number;
   readonly pendingTrips: number;

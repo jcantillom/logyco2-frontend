@@ -54,7 +54,7 @@ describe('DashboardComponent', () => {
   }
 
   /** Responde lo que pide la pantalla: primero los periodos y, con ellos, los conteos (con el periodo elegido). */
-  function answer(options: { periods?: unknown[]; counts?: unknown; summary?: unknown; fuels?: unknown[]; active?: number; footprint?: unknown } = {}): void {
+  function answer(options: { periods?: unknown[]; counts?: unknown; summary?: unknown; fuels?: unknown[]; active?: number; footprint?: unknown; people?: unknown[] } = {}): void {
     http.match(`${ORG}/imports/periods`).forEach((r) => r.flush({ data: options.periods ?? [] }));
     http.match((r) => r.url === `${ORG}/imports/counts`).forEach((r) => r.flush({ data: options.counts ?? loaded }));
     // La huella se pide cuando el periodo ya está resuelto (en la siguiente detección de cambios).
@@ -62,7 +62,7 @@ describe('DashboardComponent', () => {
     http.match((r) => r.url === `${ORG}/emissions/footprint`).forEach((r) => r.flush({ data: options.footprint ?? NO_EMISSIONS }));
     http.match(`${ORG}/vehicles/summary`).forEach((r) => r.flush({ data: options.summary ?? summaryDto }));
     http.match(`${API}/emissions/reference/fuels`).forEach((r) => r.flush({ data: options.fuels ?? [factorDto(), GASOLINE(), NATURAL_GAS()] }));
-    http.match((r) => r.url === `${API}/users`).forEach((r) => r.flush(pagedBody([], r.request.params.get('membership_status') === 'ACTIVE' ? (options.active ?? 7) : 1)));
+    http.match((r) => r.url === `${API}/users`).forEach((r) => r.flush(pagedBody(r.request.params.get('membership_status') ? [] : (options.people ?? []), r.request.params.get('membership_status') === 'ACTIVE' ? (options.active ?? 7) : 1)));
     http.match((r) => r.url === `${API}/users/invitations`).forEach((r) => r.flush(pagedBody([], 0)));
     fixture.detectChanges();
   }
@@ -124,7 +124,7 @@ describe('DashboardComponent', () => {
 
       expect(text('[data-testid="period"] [data-testid="period-range"]')).toBe('Abr 2026 a Jun 2026');
       expect(text('[data-testid="period"] [data-testid="period-kind"]')).toBe('· Trimestral');
-      expect(getComputedStyle(period.parentElement!).justifyContent).toBe('flex-end');
+      expect(getComputedStyle(period.parentElement!).justifyContent).toMatch(/^(flex|flow)-end$/);
       expect(period.parentElement!.classList).toContain('toolbar');
       expect(q('app-page-hero')!.compareDocumentPosition(period) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(period.compareDocumentPosition(q('[data-testid="kpi-row"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -270,32 +270,34 @@ describe('DashboardComponent', () => {
         expect(css).toMatch(/@container \(max-width: 760px\) \{ [^}]*repeat\(2,/);
         expect(css).toMatch(/@container \(max-width: 460px\) \{ [^}]*minmax\(0, 1fr\)/);
       });
-      it('ORG_ADMIN ve cinco tarjetas en orden: huella, viajes procesados, datos por completar, vehículos y cargas en proceso', () => {
+      it('ORG_ADMIN ve cinco tarjetas en orden: huella, viajes procesados, viajes sin calcular, vehículos y cargas en proceso', () => {
         open();
         answer({ periods: [RECENT, OLDER], footprint: footprintDto() });
 
         expect(qa('[data-testid="kpi-row"] .kpis-in > *').map((n) => n.getAttribute('data-testid'))).toEqual(['kpi-footprint', 'kpi-trips', 'kpi-missing', 'kpi-registered', 'kpi-running']);
-        expect(tiles().map((t) => text(`[data-testid="${t.getAttribute('data-testid')}"] .label`))).toEqual(['Viajes procesados', 'Datos por completar', 'Vehículos registrados', 'Cargas en proceso']);
+        expect(tiles().map((t) => text(`[data-testid="${t.getAttribute('data-testid')}"] .label`))).toEqual(['Viajes procesados', 'Viajes sin calcular', 'Vehículos registrados', 'Cargas en proceso']);
         expect(tiles().map((t) => t.querySelector('[data-testid="kpi-value"]')!.textContent)).toEqual(['3.400.000', '6', '12', '2']);
         expect(tiles().map((t) => text(`[data-testid="${t.getAttribute('data-testid')}"] .cap`))).toEqual([
           'viajes revisados en el periodo',
           '33 % de los viajes sin calcular',
           '2 cargas con vehículos por revisar',
-          '5 en total · 1 fallida',
+          '5 cargas en total · 1 fallida',
         ]);
         expect(tiles().map((t) => t.querySelector('a')!.getAttribute('href'))).toEqual(['/cargas', '/cargas', '/vehiculos', '/cargas']);
         expect(tiles()[1].querySelector('.kpi')!.classList).toContain('warn');
       });
 
-      it('con «Todos los periodos» el pie de viajes procesados dice «en total»', () => {
+      it('con «Todo el historial» el pie de viajes procesados dice «en total»', () => {
         open();
         answer({ periods: [] });
 
         expect(value('kpi-trips')).toBe('3.400.000');
         expect(caption('kpi-trips')).toBe('viajes revisados en total');
+        // El total incluye los repetidos que se resolvieron solos: se explica sin inventar una cifra que el contrato de las cargas no trae.
+        expect(q('[data-testid="kpi-trips"] .kpi')!.getAttribute('title')).toBe('Incluye viajes repetidos que se resolvieron automáticamente y no suman');
       });
 
-      it('«Datos por completar» es en vivo (pendientes + bloqueados del inventario) y no usa la foto de la carga: 63.433 al subir, 6 tras calcular', () => {
+      it('«Viajes sin calcular» es en vivo (pendientes + bloqueados del inventario) y no usa la foto de la carga: 63.433 al subir, 6 tras calcular', () => {
         open();
         answer({ counts: importCountsDto({ total: 1, completed: 1, rows_read: 63_433, rows_calculable: 0, rows_pending: 63_433 }), footprint: footprintDto({ totals: { ...footprintDto().totals, trips_calculated: 3_305, trips_pending: 2, trips_blocked: 1 } }) });
 
@@ -317,11 +319,11 @@ describe('DashboardComponent', () => {
         expect(caption('kpi-trips')).toBe('Sube tu primer archivo para empezar');
         expect(caption('kpi-missing')).toBe('Aparecerá cuando subas un archivo');
         expect(caption('kpi-registered')).toBe('Inventario de tu empresa');
-        expect(caption('kpi-running')).toBe('0 en total · 0 fallidas');
+        expect(caption('kpi-running')).toBe('0 cargas en total · 0 fallidas');
         expect(tiles()[1].querySelector('.kpi')!.classList).not.toContain('warn');
       });
 
-      it('si todos los viajes están calculados, «Datos por completar» vale 0 con tono normal', () => {
+      it('si todos los viajes están calculados, «Viajes sin calcular» vale 0 con tono normal', () => {
         open();
         answer({ counts: importCountsDto({ total: 1, completed: 1, rows_read: 200, rows_calculable: 200 }), footprint: footprintDto({ totals: { ...footprintDto().totals, trips_pending: 0, trips_blocked: 0, partial: false } }) });
 
@@ -335,14 +337,14 @@ describe('DashboardComponent', () => {
         answer({ counts: importCountsDto({ total: 1, completed: 1, failed: 1, vehicles_pending: 1, rows_read: 10, rows_calculable: 5, rows_pending: 5 }) });
 
         expect(caption('kpi-registered')).toBe('1 carga con vehículos por revisar');
-        expect(caption('kpi-running')).toBe('1 en total · 1 fallida');
+        expect(caption('kpi-running')).toBe('1 carga en total · 1 fallida');
       });
 
       it('cada tarjeta enlazada tiene un nombre accesible con su cifra y los íconos son decorativos', () => {
         open();
         answer({ periods: [RECENT] });
 
-        expect(tiles()[0].querySelector('a')!.getAttribute('aria-label')).toBe('Viajes procesados: 3.400.000. viajes revisados en el periodo');
+        expect(tiles()[0].querySelector('a')!.getAttribute('aria-label')).toBe('Viajes procesados: 3.400.000. viajes revisados en el periodo Incluye viajes repetidos que se resolvieron automáticamente y no suman');
         expect(tiles()[2].querySelector('a')!.getAttribute('aria-label')).toBe('Vehículos registrados: 12. 2 cargas con vehículos por revisar');
         expect(tiles().every((t) => t.querySelector('.ico')!.getAttribute('aria-hidden') === 'true')).toBeTrue();
         expect(q('[data-testid="kpi-row"]')!.getAttribute('aria-label')).toBe('Indicadores de la empresa');
@@ -395,7 +397,7 @@ describe('DashboardComponent', () => {
         http.match(`${ORG}/vehicles/summary`).forEach((r) => r.flush({ data: summaryDto }));
         fixture.detectChanges();
 
-        expect(tiles().map((t) => !!t.querySelector('[role="alert"]'))).toEqual([true, false, false, true]);  // «Datos por completar» es en vivo (huella): no depende de los counts
+        expect(tiles().map((t) => !!t.querySelector('[role="alert"]'))).toEqual([true, false, false, true]);  // «Viajes sin calcular» es en vivo (huella): no depende de los counts
         tiles()[0].querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
         expect(http.match(`${ORG}/imports/periods`).length).toBe(0);
         countsRequests()[0].flush({ data: loaded });
@@ -601,9 +603,9 @@ describe('DashboardComponent', () => {
         expect(q('[data-testid="result-pause"]')).toBeNull();
         expect(text('[data-testid="result-distance-value"]')).toBe('1.234.567');
         expect(text('[data-testid="result-distance"]')).toContain('km');
-        expect(text('[data-testid="result-distance-note"]')).toBe('en 3.300.000 viajes con distancia');
+        expect(text('[data-testid="result-distance-note"]')).toBe('en 3.300.000 viajes calculados con distancia');
         expect(text('[data-testid="result-cargo-value"]')).toBe('48,3');
-        expect(text('[data-testid="result-cargo-note"]')).toBe('en 2.900.000 viajes con carga');
+        expect(text('[data-testid="result-cargo-note"]')).toBe('en 2.900.000 viajes calculados con carga');
         expect(text('[data-testid="period-result"]')).not.toMatch(/\d kg CO/);
       });
 
@@ -611,7 +613,9 @@ describe('DashboardComponent', () => {
         open();
         answer({ periods: [RECENT], counts: withTotals, footprint: footprintDto() });
 
+        // El titular sigue al combustible que rota; el TOTAL del periodo (el de la tarjeta «Huella») queda como contexto.
         expect(text('[data-testid="result-value"]')).toBe('4.200');
+        expect(text('[data-testid="result-total"]')).toBe('de 5.588 kg');
         expect(text('[data-testid="result-fuel-name"]')).toBe('Diésel B2 · 411 gal');
         expect(text('[data-testid="result-measured"]')).toContain('Medido 2.499 kg · Estimado 3.089 kg');
         expect(text('[data-testid="result-partial"]')).toBe('Parcial');
@@ -642,7 +646,7 @@ describe('DashboardComponent', () => {
         expect(q('[data-testid="methodology-dialog"]')).toBeNull();
       });
 
-      it('con «Todos los periodos» el chip lo dice y al elegir otro periodo las cifras de la derecha cambian con los counts', () => {
+      it('con «Todo el historial» el chip lo dice y al elegir otro periodo las cifras de la derecha cambian con los counts', () => {
         open();
         answer({ periods: [] , counts: withTotals });
         expect(q('[data-testid="result-period"]')).toBeNull();
@@ -656,7 +660,7 @@ describe('DashboardComponent', () => {
         fixture.detectChanges();
         q('[data-testid="period-option-0"]')!.click();
         fixture.detectChanges();
-        expect(text('[data-testid="result-period"]')).toBe('Todos los periodos');
+        expect(text('[data-testid="result-period"]')).toBe('Todo el historial');
 
         countsRequests()[0].flush({ data: importCountsDto({ rows_read: 10, distance_km: 90.4, cargo_ton: 3, rows_with_distance: 9, rows_with_cargo: 10 }) });
         fixture.detectChanges();
@@ -754,7 +758,7 @@ describe('DashboardComponent', () => {
         fixture.detectChanges();
         q('[data-testid="period-option-0"]')!.click();
         fixture.detectChanges();
-        expect(qa('[data-testid="charts-row"] [data-testid="chart-period"]').map((c) => c.textContent)).toEqual(['Todos los periodos', 'Todos los periodos']);
+        expect(qa('[data-testid="charts-row"] [data-testid="chart-period"]').map((c) => c.textContent)).toEqual(['Todo el historial', 'Todo el historial']);
       });
 
       it('al cambiar de periodo muestran su esqueleto mientras se recarga y vuelven', () => {
@@ -1091,6 +1095,43 @@ describe('DashboardComponent', () => {
         answer();
         expect(q('[data-testid="team-card"]')).toBeNull();
         expect(q('[data-testid="fuel-prices"]')!.parentElement!.classList).toContain('single');
+      });
+
+      it('«Usuarios de la empresa» muestra tres personas en un orden estable (rol y luego nombre), igual en cada sesión', () => {
+        const person = (id: string, name: string, role: string) => ({ id, full_name: name, email: `${id}@envia.co`, is_active: true, last_login_at: null, memberships: [{ membership_id: `m-${id}`, organization: { id: 'org', name: 'ENVIA' }, status: 'ACTIVE', roles: [role] }] });
+        const people = [person('5', 'Zoe Consulta', 'ORG_VIEWER'), person('2', 'Luis Analista', 'ORG_ANALYST'), person('4', 'Ana Analista', 'ORG_ANALYST'), person('1', 'Mario Admin', 'ORG_ADMIN'), person('3', 'Beto Admin', 'ORG_ADMIN')];
+        const names = (): string[] => qa('[data-testid="team-card"] .team .who strong').map((n) => (n.textContent ?? '').trim());
+
+        for (let session = 0; session < 3; session++) {
+          TestBed.resetTestingModule();
+          open();
+          answer({ people: session === 1 ? [...people].reverse() : people });
+          expect(names()).toEqual(['Beto Admin', 'Mario Admin', 'Ana Analista']);
+        }
+      });
+
+      it('«Vehículos registrados» usa el separador de miles como las demás cifras (1.926)', () => {
+        open();
+        answer({ summary: { registered: 1926, inactive: 0 } });
+
+        expect(value('kpi-registered')).toBe('1.926');
+      });
+
+      it('«Viajes sin calcular» explica qué cuenta con una ayuda corta (title) que no incluye duplicados', () => {
+        open();
+        answer({ footprint: footprintDto() });
+        const tile = q('[data-testid="kpi-missing"] .kpi')!;
+
+        expect(tile.getAttribute('title')).toContain('aún no tienen huella calculada');
+        expect(tile.getAttribute('title')).toContain('No incluye duplicados');
+        expect(tile.getAttribute('aria-label')).toContain('aún no tienen huella calculada');
+      });
+
+      it('los enlaces de texto de «Usuarios» y «Precios» tienen al menos 24 px de zona de toque', () => {
+        open();
+        answer();
+
+        for (const link of qa('a.more')) expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
       });
 
       it('las cuatro tarjetas grandes comparten la cabecera: chip de ícono de 40 px, título y línea de apoyo', () => {

@@ -26,6 +26,18 @@ describe('toAppError', () => {
     expect(period.message).toBe('El periodo no es válido: indica la fecha inicial y la final, y que la inicial no sea posterior.');
   });
 
+  it('informe PDF: REPORT_NO_DATA, REPORT_TOO_LARGE y REPORT_TIMEOUT salen en español del catálogo, sin el texto del servidor', () => {
+    const noData = toAppError(httpError(422, { error: { code: 'REPORT_NO_DATA', message: 'No hay viajes contabilizados' } }));
+    const large = toAppError(httpError(422, { error: { code: 'REPORT_TOO_LARGE', message: 'too big' } }));
+    const slow = toAppError(httpError(503, { error: { code: 'REPORT_TIMEOUT', message: 'timeout' } }));
+
+    expect([noData.code, large.code, slow.code]).toEqual(['REPORT_NO_DATA', 'REPORT_TOO_LARGE', 'REPORT_TIMEOUT']);
+    expect(noData.message).toBe('No hay viajes contabilizados en este periodo, así que no hay informe que descargar. Elige otro periodo o completa los viajes pendientes.');
+    expect(large.message).toContain('Elige un periodo más corto');
+    expect(slow.message).toContain('tardó demasiado');
+    expect([noData.message, large.message, slow.message].join(' ')).not.toMatch(/too big|timeout|\bNo hay viajes contabilizados\b$/);
+  });
+
   it('traduce un código conocido con el mensaje del catálogo, no con el del servidor', () => {
     const error = toAppError(
       httpError(401, { error: { code: 'INVALID_CREDENTIALS', message: 'Mensaje interno del servidor', request_id: 'req-1' } }),
@@ -133,5 +145,31 @@ describe('toAppError', () => {
     expect(conflict.data).toEqual({ version: 3 });
     expect(conflict.details[0].message).toBe('3');
     expect(toAppError(httpError(409, { error: { code: 'TRIP_NOT_EDITABLE' }, data: { x: 1 } })).data).toBeNull();
+  });
+
+  it('los códigos del plan de reducción que el backend puede devolver tienen su mensaje en español (tuteo), sin el texto del servidor', () => {
+    const codes: readonly (readonly [number, string, string])[] = [
+      [404, 'PLAN_NOT_FOUND', 'Ese plan ya no existe'],
+      [404, 'INITIATIVE_NOT_FOUND', 'Esa iniciativa ya no existe'],
+      [422, 'INITIATIVE_NOT_EDITABLE', 'ya no se edita'],
+      [422, 'INITIATIVE_TRANSITION_INVALID', 'no está permitido'],
+      [409, 'BASELINE_ALREADY_FROZEN', 'ya tiene una línea base congelada'],
+      [409, 'BASELINE_DATA_CHANGING', 'Inténtalo de nuevo'],
+      [409, 'ROW_VERSION_CONFLICT', 'Revisa los datos actuales'],
+      [422, 'PLAN_ALREADY_ACTIVE', 'Archívalo'],
+      [422, 'BASELINE_YEAR_NOT_CLOSED', 'año ya cerrado'],
+      [422, 'BASELINE_NOT_AVAILABLE', 'línea base disponible'],
+      [422, 'LEVER_NOT_COMPUTABLE', 'medida propia'],
+      [422, 'INITIATIVE_INPUT_INVALID', 'Revisa las entradas'],
+      [422, 'INVALID_TARGET', 'año meta'],
+    ];
+
+    for (const [status, code, fragment] of codes) {
+      const error = toAppError(httpError(status, { error: { code, message: 'texto del servidor' } }));
+
+      expect(error.code).toBe(code);
+      expect(error.message).toContain(fragment);
+      expect(error.message).not.toContain('servidor');
+    }
   });
 });

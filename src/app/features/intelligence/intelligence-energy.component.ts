@@ -1,47 +1,58 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { TrendChartComponent } from '../../shared/ui/charts/trend-chart.component';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { fitRows } from './intelligence-fit';
+import { IntelligenceChartPanelComponent } from './intelligence-chart-panel.component';
 import { ResourceStateComponent } from '../../shared/ui/resource-state.component';
 import { energyChart } from './intelligence-charts';
 import { ENERGY_INDICATORS, ENERGY_RANGES, IntelligenceFacade } from './intelligence.facade';
 import { formatMoney, formatMonth, formatNumber, formatPct, shortDate } from './intelligence.format';
 import { PANEL_STYLES } from './intelligence.styles';
 
+/** Mínimo de ciudades por página del ranking de «Mercado energético»; con más alto disponible caben más filas. */
+const RANK_PAGE = 5;
+
 /** «Mercado energético»: histórico de precios de combustibles, su lectura y la comparación entre ciudades. */
 @Component({
   selector: 'app-intelligence-energy',
-  imports: [ResourceStateComponent, TrendChartComponent],
+  imports: [ResourceStateComponent, IntelligenceChartPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     PANEL_STYLES,
     `
-      :host { display: block; }
+      :host { display: flex; flex-direction: column; flex: 1 1 0; }
       .filters { display: flex; align-items: center; gap: 8px; font-size: 0.76rem; color: var(--c-mu); }
-      .rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+      .rank-wrap { display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; min-height: 0; }
+      /* La lista toma el alto sobrante (mínimo: cinco filas) y la página muestra tantas ciudades como caben, sin desplazamiento. */
+      .rank-list { flex: 1 1 0; min-height: 16rem; }
+      .rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+      .pg { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: max(var(--fs-floor, 0rem), 0.74rem); color: var(--c-mu); }
+      .pg div { display: inline-flex; gap: 6px; }
+      .pg button { min-height: 28px; padding: 0 10px; border: 1px solid var(--c-bd); border-radius: 8px; background: var(--c-sf); font: inherit; font-size: max(var(--fs-floor, 0rem), 0.74rem); font-weight: 600; color: var(--c-head); cursor: pointer; }
+      .pg button:disabled { opacity: 0.4; cursor: not-allowed; }
+      .pg button:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
       .rank li { border-radius: 10px; }
-      .rank li.sel { background: var(--c-row-hover); box-shadow: inset 3px 0 var(--c-primary); }
-      .r-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; font: inherit; font-size: 0.78rem; text-align: left; cursor: pointer; transition: background-color 0.15s; }
+      .rank li.sel { background: var(--c-row-hover); outline: 1px solid var(--c-primary); outline-offset: -1px; }
+      .r-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; width: 100%; padding: 4px 10px; border: 0; border-radius: 10px; background: transparent; font: inherit; font-size: 0.78rem; text-align: left; cursor: pointer; transition: background-color 0.15s; }
       .r-row:hover { background: var(--c-row-hover); }
       .r-row:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 1px; }
-      .rank .sub { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; color: var(--c-mu); font-size: 0.68rem; }
-      .rank-note { margin: 10px 4px 0; color: var(--c-mu); font-size: 0.72rem; }
-      .c-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
-      .c-summary > span { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border: 1px solid var(--c-bd); border-radius: 10px; background: var(--c-s2); }
-      .c-summary small, .c-summary em { color: var(--c-mu); font-size: 0.68rem; font-style: normal; }
-      .c-summary b { color: var(--c-head); font-size: 0.86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .e-sentence { margin: 0 0 10px; color: var(--c-text2); font-size: 0.88rem; line-height: 1.45; }
-      .e-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 8px; }
-      .e-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--c-bd); border-radius: 12px; background: var(--c-sf); }
+      .rank .sub { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; color: var(--c-mu); font-size: max(var(--fs-floor, 0rem), 0.68rem); }
+      .rank-note { margin: 2px 4px 0; color: var(--c-mu); font-size: max(var(--fs-floor, 0rem), 0.68rem); line-height: 1.3; }
+      .c-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+      .c-summary > span { display: flex; flex-direction: column; gap: 0; padding: 4px 8px; min-width: 0; border: 1px solid var(--c-bd); border-radius: 10px; background: var(--c-s2); }
+      .c-summary small, .c-summary em { color: var(--c-mu); font-size: max(var(--fs-floor, 0rem), 0.68rem); font-style: normal; }
+      .c-summary b { color: var(--c-head); font-size: 0.86rem; overflow-wrap: anywhere; }
+      .e-sentence { margin: 0 0 8px; color: var(--c-text2); font-size: 0.88rem; line-height: 1.45; }
+      .e-tiles { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; margin-bottom: 4px; }
+      @container intel (max-width: 900px) { .e-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @container intel (max-width: 460px) { .e-tiles { grid-template-columns: minmax(0, 1fr); } }
+      .e-tile { display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; min-width: 0; border: 1px solid var(--c-bd); border-radius: 12px; background: var(--c-sf); }
       .e-tile span { color: var(--c-mu); font-size: 0.76rem; font-weight: 600; }
-      .e-tile strong { color: var(--c-head); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+      .e-tile strong { color: var(--c-head); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
       .e-tile small { color: var(--c-mu); font-size: 0.7rem; }
       @media (prefers-reduced-motion: reduce) { .r-row { transition: none; } }
-      .rank .name { font-weight: 600; color: var(--c-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .rank .name { font-weight: 600; color: var(--c-head); overflow-wrap: anywhere; }
       .rank .num { font-variant-numeric: tabular-nums; font-weight: 700; }
       .rank .bar { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--c-s3); overflow: hidden; }
       .rank .bar i { display: block; height: 100%; border-radius: 3px; background: var(--c-primary); }
-      @media (min-width: 1101px) and (min-height: 700px) {
-        :host { height: 100%; }
-      }
     `,
   ],
   template: `
@@ -68,8 +79,8 @@ import { PANEL_STYLES } from './intelligence.styles';
               @if (energyStats(); as st) {
                 <div class="reading" data-testid="energy-reading">
                   <p class="e-sentence" data-testid="energy-sentence">{{ energySentence() }}</p>
-                  <div class="e-tiles">
-                    <div class="e-tile"><span>Precio actual</span><strong data-testid="energy-price">{{ money(st.last.value) }}</strong><small>{{ st.unit }}@if (st.since) { · vigente desde {{ st.since }} }</small></div>
+                  <div class="e-tiles" [style.--n]="st.vsAverage !== null ? 4 : 3">
+                    <div class="e-tile"><span>Precio actual</span><strong data-testid="energy-price">{{ money(st.last.value) }}</strong><small>{{ st.unit }}@if (st.since) { · última publicación {{ st.since }} }</small></div>
                     <div class="e-tile"><span>Último cambio</span><strong data-testid="energy-change">{{ st.change === null ? '—' : st.change === 0 ? 'Sin variación' : pct(st.change) }}</strong><small>{{ st.changeBasis }}</small></div>
                     <div class="e-tile"><span>En el período</span><strong data-testid="energy-window">{{ st.windowPct === null ? '—' : st.windowPct === 0 ? 'Sin variación' : pct(st.windowPct) }}</strong><small>últimos {{ facade.energyMonths() }} meses</small></div>
                     @if (st.vsAverage !== null) { <div class="e-tile"><span>Frente al promedio</span><strong data-testid="energy-vs-average">{{ st.vsAverage === 0 ? 'Igual' : pct(st.vsAverage) }}</strong><small>promedio de {{ st.cities }} ciudades</small></div> }
@@ -78,7 +89,7 @@ import { PANEL_STYLES } from './intelligence.styles';
               }
               <div class="chart-box">
                 @if (energy.series(); as s) {
-                  <app-trend-chart kind="line" [area]="true" [fill]="true" [labelGap]="40" [labels]="energy.labels()" [series]="s" [fitRange]="true" [notes]="energy.notes()" [markLast]="energy.mark()" [ariaLabel]="'Histórico de ' + (facade.energy.data()?.name ?? 'precios')" />
+                  <app-intelligence-chart-panel [labels]="energy.labels()" [series]="s" [fitRange]="true" [notes]="energy.notes()" [mark]="energy.mark()" [ariaLabel]="'Histórico de ' + (facade.energy.data()?.name ?? 'precios')" [valueHeader]="energyUnit()" [valueFormat]="money" />
                   <p class="axis-note" data-testid="energy-axis-note">El eje vertical no parte de cero: se ajusta a los datos para que se aprecie la variación.</p>
                 } @else {
                   <p class="nodata"><strong>Sin información disponible</strong>{{ energy.emptyHint() }}</p>
@@ -94,14 +105,14 @@ import { PANEL_STYLES } from './intelligence.styles';
                   <span><small>Diferencia</small><b data-testid="city-spread">{{ number(cs.spread) }} %</b><em>entre ambas</em></span>
                 </div>
               }
-              <div class="scroll">
+              <div class="rank-wrap">
                 @if (sharedError()) { <p class="nodata"><strong>No disponible</strong>Consulta el aviso superior.</p> } @else {
-                <app-resource-state [status]="facade.cities.status()" [error]="facade.cities.error()" (retry)="facade.loadAll()">
+                <app-resource-state [grow]="true" [status]="facade.cities.status()" [error]="facade.cities.error()" (retry)="facade.loadAll()">
                   @if (cityRows().length === 0) {
                     <p class="nodata"><strong>Sin información disponible</strong>No hay valores por ciudad o departamento para este indicador.</p>
                   } @else {
-                    <ul class="rank">
-                      @for (r of cityRows(); track r.areaCode) {
+                    <div class="rank-list" #rankBox><ul class="rank">
+                      @for (r of cityPage(); track r.areaCode) {
                         <li [class.sel]="r.selected">
                           <button type="button" class="r-row" [attr.aria-pressed]="r.selected" [attr.aria-label]="'Ver el histórico de ' + r.areaName" (click)="selectCity(r.areaCode)">
                             <span class="name">{{ r.areaName }}</span><span class="num">{{ number(r.value) }}</span>
@@ -113,7 +124,16 @@ import { PANEL_STYLES } from './intelligence.styles';
                           </button>
                         </li>
                       }
-                    </ul>
+                    </ul></div>
+                    @if (cityRows().length > pageSize()) {
+                      <div class="pg" role="group" aria-label="Paginación de ciudades">
+                        <span role="status" aria-live="polite" data-testid="city-range">{{ cityFrom() }}–{{ cityTo() }} de {{ cityRows().length }}</span>
+                        <div>
+                          <button type="button" data-testid="city-prev" [disabled]="page() <= 1" (click)="page.set(page() - 1)">Anterior</button>
+                          <button type="button" data-testid="city-next" [disabled]="page() >= pages()" (click)="page.set(page() + 1)">Siguiente</button>
+                        </div>
+                      </div>
+                    }
                     <p class="rank-note" data-testid="city-note">{{ cityNote() }}</p>
                   }
                 </app-resource-state>
@@ -130,6 +150,15 @@ export class IntelligenceEnergyComponent {
   protected readonly energyOptions = ENERGY_INDICATORS;
   protected readonly energyRanges = ENERGY_RANGES;
   protected readonly energyUnit = computed(() => this.facade.energy.data()?.unit ?? 'COP');
+
+  /** Ciudades por página del ranking (fijas: la lista nunca desplaza). */
+  private readonly rankBox = viewChild<ElementRef<HTMLElement>>('rankBox');
+  protected readonly pageSize = fitRows(this.rankBox, '.rank > li', 2, RANK_PAGE, 48);
+  protected readonly page = signal(1);
+  protected readonly pages = computed(() => Math.max(1, Math.ceil(this.cityRows().length / this.pageSize())));
+  protected readonly cityPage = computed(() => this.cityRows().slice((this.page() - 1) * this.pageSize(), this.page() * this.pageSize()));
+  protected readonly cityFrom = computed(() => (this.cityRows().length === 0 ? 0 : (this.page() - 1) * this.pageSize() + 1));
+  protected readonly cityTo = computed(() => Math.min(this.cityRows().length, this.page() * this.pageSize()));
 
   protected readonly cityRows = computed(() => {
     const rows = [...(this.facade.cities.data()?.rows ?? [])].sort((a, b) => b.value - a.value);
@@ -222,6 +251,20 @@ export class IntelligenceEnergyComponent {
   }
   protected onEnergyRange(event: Event): void {
     this.facade.setEnergyMonths(Number((event.target as HTMLSelectElement).value));
+  }
+
+  constructor() {
+    // Otro combustible trae otra lista: se vuelve a la primera página.
+    effect(() => {
+      this.facade.cities.data();
+      untracked(() => this.page.set(1));
+    });
+    // Si el alto cambia y la página actual ya no existe, se vuelve a la última.
+    effect(() => {
+      const last = this.pages();
+
+      untracked(() => this.page.update((p) => Math.min(p, last)));
+    });
   }
 
   protected readonly money = formatMoney;

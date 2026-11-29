@@ -43,6 +43,16 @@ describe('KpiTileComponent', () => {
     expect(getComputedStyle(tile.querySelector('.cap')!).whiteSpace).toBe('nowrap');
   });
 
+  it('con hint lleva su definición en title y en el nombre accesible; sin hint no pone title', () => {
+    render({ link: '/cargas', hint: 'Viajes que aún no tienen huella calculada.' });
+    expect(el().querySelector('.kpi')!.getAttribute('title')).toBe('Viajes que aún no tienen huella calculada.');
+    expect(el().querySelector('.kpi')!.getAttribute('aria-label')).toContain('Viajes que aún no tienen huella calculada.');
+
+    TestBed.resetTestingModule();
+    render({ link: '/cargas' });
+    expect(el().querySelector('.kpi')!.hasAttribute('title')).toBeFalse();
+  });
+
   it('el pie lleva su texto completo en el atributo title por si se corta con puntos suspensivos', () => {
     render({ size: 'sm', caption: 'viajes a los que les falta algún dato en el periodo elegido' });
 

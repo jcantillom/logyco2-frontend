@@ -27,10 +27,11 @@ let nextId = 0;
     HEADER_CHIP_STYLES,
     CHART_CARD_STYLES,
     `
-      .cc .meta { display: flex; align-items: center; gap: 6px; min-width: 0; }
+      .cc .meta { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
       .cc .meta p { flex: none; }
       .cc .meta p.warn { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .cc .meta .pchip { min-width: 0; padding: 0 8px; font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; }
+      /* El chip del periodo cede ancho (se recorta con «…», su texto completo va en el title) en vez de montarse sobre el selector de granularidad. */
+      .cc .meta .pchip { flex: 0 1 auto; min-width: 0; padding: 0 8px; font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; }
       .cc .meta .pchip.partial { flex: none; }
       .cc .ht p.warn { color: var(--c-danger); font-weight: 600; }
       .cc .hdr { gap: 8px; }
@@ -82,7 +83,7 @@ let nextId = 0;
             @if (state() === 'chart' && view() === 'table') {
               <app-footprint-series-table [series]="buckets()" [totalKg]="seriesTotalKg() ?? 0" [caption]="chartTitle()" />
             } @else if (state() === 'chart') {
-              <app-bar-chart [data]="bars()" [title]="chartTitle()" seriesName="Emisiones (kg CO₂)" trendName="Tendencia" />
+              <app-bar-chart [data]="bars()" [title]="chartTitle()" seriesName="Emisiones (kg CO₂)" trendName="Tendencia" [labelExtremes]="true" />
             } @else {
               <div class="frame" data-testid="chart-empty">
                 <div class="plot" aria-hidden="true" data-testid="bar-frame">

@@ -6,7 +6,7 @@ import { ScopedResource } from '../../core/org/scoped-resource';
 import { CommercialRelationship, Organization, OrganizationProfileChanges, OrganizationTypeInfo } from '../../domain/models/organization';
 import { OrganizationAdminRepository, OrganizationsRepository } from '../../domain/repositories/identity.repositories';
 import { HomeFacade } from '../dashboard/home.facade';
-import { OrganizationLogoStore } from './logo.store';
+import { OrganizationLogoStore } from '../../core/org/logo.store';
 
 /** Empresas vinculadas de la empresa activa (solo lectura). Los datos generales vienen de `HomeFacade`. */
 @Injectable({ providedIn: 'root' })

@@ -138,13 +138,13 @@ describe('FootprintCardComponent', () => {
 
       expect(text('footprint-partial')).toBe('Parcial');
       expect(text('footprint-coverage')).toBe('12 de 18 viajes');
-      expect(el().querySelector('[data-testid="footprint-delta"]')!.getAttribute('title')).toContain('12 de 18 viajes calculados');
+      expect(el().querySelector('[data-testid="footprint-delta"]')!.getAttribute('title')).toContain('12 de 18 viajes elegibles calculados');
       expect(text('footprint-variation')).toContain('+39,7 %');
     });
 
     it('el title y el nombre accesible aclaran que el porcentaje es por cantidad de viajes y no necesariamente de emisiones', () => {
       render({ footprint: WITH_VARIATION, link: '/cargas' });
-      const hint = 'Resultado parcial: 12 de 18 viajes calculados (66,7 % de los viajes). El porcentaje es por cantidad de viajes y no necesariamente representa el porcentaje de emisiones cubiertas.';
+      const hint = 'Resultado parcial: 12 de 18 viajes elegibles calculados (66,7 % de los viajes). El porcentaje es por cantidad de viajes y no necesariamente representa el porcentaje de emisiones cubiertas.';
 
       expect(el().querySelector('[data-testid="footprint-delta"]')!.getAttribute('title')).toBe(hint);
       expect(el().querySelector('a')!.getAttribute('aria-label')).toContain(hint);

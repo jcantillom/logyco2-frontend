@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, untracked, viewChild } from '@angular/core';
 import { AppError } from '../../core/errors/app-error';
 import { ResourceStatus } from '../../core/org/scoped-resource';
-import { CompletionField, CompletionOutcome, CompletionState } from '../../domain/models/operations';
+import { CompletionField, CompletionOutcome, CompletionState, DISTANCE_SOURCE_FIELD } from '../../domain/models/operations';
 import { CompletionMode } from './trip-completion.facade';
-import { groupFields, rangeText, resultMessage } from './completion.view';
+import { DISTANCE_FIELD, DISTANCE_HINT, DISTANCE_SOURCE, DISTANCE_SOURCE_GROUP, DISTANCE_SOURCE_HELP, DISTANCE_UNIT, fieldLabelText, groupFields, rangeText, resultMessage, selectedSource } from './completion.view';
 
 /**
  * «Completar datos»: el formulario con SOLO los datos que el servidor dice que faltan (etiqueta, opciones, rango y ayuda vienen de él; no hay valores por defecto ni reglas aquí) y,
@@ -27,8 +27,19 @@ import { groupFields, rangeText, resultMessage } from './completion.view';
       .pair .ctl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
       .f { display: grid; gap: 1px; min-width: 0; }
       .f > label { font-size: 0.72rem; color: var(--c-mu); }
+      .f > label .src { margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--c-s3); font-size: 0.66rem; font-weight: 600; color: var(--c-text2); }
       .f .input { width: 100%; box-sizing: border-box; min-height: 34px; padding-block: 4px; }
+      .seg { display: flex; border: 1px solid var(--c-bd); border-radius: 8px; overflow: hidden; background: var(--c-sf); }
+      .seg label { position: relative; flex: 1 1 0; min-width: 0; display: flex; }
+      .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+      .seg span { flex: 1; min-height: 32px; display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; cursor: pointer; font-size: 0.76rem; font-weight: 600; color: var(--c-text2); text-align: center; transition: background-color 150ms ease-out, color 150ms ease-out; }
+      .seg label + label span { border-left: 1px solid var(--c-bd); }
+      .seg span:hover { background: var(--c-s2); }
+      .seg input:checked + span { background: var(--c-ok-soft); color: var(--c-accent); }
+      .seg input:focus-visible + span { outline: 3px solid var(--c-focus); outline-offset: -3px; }
+      .seg input:disabled + span { cursor: default; opacity: 0.6; }
       .f small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.68rem; line-height: 1.25; color: var(--c-mu); }
+      .f small.wrap { white-space: normal; }
       .f small.bad { white-space: normal; color: var(--c-danger); font-weight: 600; }
       .notice { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--c-warning-bg); color: var(--c-warning); font-size: 0.78rem; }
       .alert { margin: 0; padding: 8px 10px; font-size: 0.8rem; }
@@ -73,7 +84,7 @@ import { groupFields, rangeText, resultMessage } from './completion.view';
                         <legend>{{ g.title }}</legend>
                         <div class="ctl">
                           @for (f of g.fields; track f.name) {
-                            <div class="f"><label [attr.for]="id(f)">{{ f.label }}</label>
+                            <div class="f"><label [attr.for]="id(f)">{{ labelOf(f) }}@if (isDistance(f)) { <span class="unit" data-testid="distance-unit">({{ distanceUnit }})</span> @if (!f.sourceOptions) { <span class="src" data-testid="distance-source">{{ distanceSource }}</span> } }</label>
                               @if (f.kind === 'number') {
                                 <input class="input" type="text" inputmode="decimal" autocomplete="off" [id]="id(f)" [attr.data-testid]="'field-' + f.name" [value]="values()[f.name] || ''" [disabled]="saving()" [attr.aria-invalid]="errors()[f.name] ? 'true' : null" [attr.aria-describedby]="describedBy(f)" (input)="changed.emit({ name: f.name, value: read($event) })" />
                               } @else {
@@ -82,7 +93,16 @@ import { groupFields, rangeText, resultMessage } from './completion.view';
                                   @for (o of f.options ?? []; track o.value) { <option [value]="o.value" [selected]="o.value === values()[f.name]">{{ o.label }}</option> }
                                 </select>
                               }
-                              @if (hint(f); as h) { <small [id]="id(f) + '-hint'" [attr.title]="h">{{ h }}</small> }
+                              @if (hint(f); as h) { <small [id]="id(f) + '-hint'" [class.wrap]="isDistance(f)" [attr.title]="h">{{ h }}</small> }
+                              @if (isDistance(f) && range(f); as r) { <small [id]="id(f) + '-range'">{{ r }}</small> }
+                              @if (isDistance(f) && f.sourceOptions; as opts) {
+                                <div class="seg" role="radiogroup" [attr.aria-label]="sourceGroup" [attr.aria-describedby]="id(f) + '-src-help'" data-testid="distance-source-selector">
+                                  @for (o of opts; track o.value) {
+                                    <label><input type="radio" name="distance-source" [value]="o.value" [checked]="o.value === chosenSource(f)" [disabled]="saving()" [attr.data-testid]="'distance-source-' + o.value" (change)="changed.emit({ name: sourceField, value: o.value })" /><span>{{ o.label }}</span></label>
+                                  }
+                                </div>
+                                <small class="wrap" [id]="id(f) + '-src-help'" data-testid="distance-source-help">{{ sourceHelp }}</small>
+                              }
                               @if (errors()[f.name]; as e) { <small class="bad" [id]="id(f) + '-err'" data-testid="field-error">{{ e }}</small> }
                             </div>
                           }
@@ -156,12 +176,32 @@ export class TripCompletionComponent {
     return `cf-${field.name.replace('.', '-')}`;
   }
 
+  protected readonly distanceUnit = DISTANCE_UNIT;
+  protected readonly distanceSource = DISTANCE_SOURCE;
+  protected readonly sourceGroup = DISTANCE_SOURCE_GROUP;
+  protected readonly sourceHelp = DISTANCE_SOURCE_HELP;
+  protected readonly sourceField = DISTANCE_SOURCE_FIELD;
+  protected readonly labelOf = fieldLabelText;
+
+  protected range(field: CompletionField): string | null {
+    return rangeText(field);
+  }
+
+  protected chosenSource(field: CompletionField): string | null {
+    return selectedSource(field, this.values()[DISTANCE_SOURCE_FIELD]);
+  }
+
+  protected isDistance(field: CompletionField): boolean {
+    return field.name === DISTANCE_FIELD;
+  }
+
+  /** Ayuda del dato: la de «Km recorridos» es fija; el resto, la del servidor o su rango (que también se dice en el título de la ayuda). */
   protected hint(field: CompletionField): string | null {
-    return field.hint ?? rangeText(field);
+    return field.name === DISTANCE_FIELD ? DISTANCE_HINT : (field.hint ?? rangeText(field));
   }
 
   protected describedBy(field: CompletionField): string | null {
-    const ids = [this.hint(field) ? `${this.id(field)}-hint` : null, this.errors()[field.name] ? `${this.id(field)}-err` : null].filter((id): id is string => !!id);
+    const ids = [this.hint(field) ? `${this.id(field)}-hint` : null, field.name === DISTANCE_FIELD && rangeText(field) ? `${this.id(field)}-range` : null, this.errors()[field.name] ? `${this.id(field)}-err` : null].filter((id): id is string => !!id);
 
     return ids.length ? ids.join(' ') : null;
   }

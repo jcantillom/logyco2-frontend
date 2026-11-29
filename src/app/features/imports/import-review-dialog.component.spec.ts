@@ -125,6 +125,14 @@ describe('ImportReviewDialogComponent: revisión de una carga', () => {
     expect(q<HTMLDialogElement>('dialog')!.open).toBeFalse();
   });
 
+  it('tras el cálculo el veredicto usa el resultado real (rendimiento estimado) y deja los duplicados fuera del porcentaje', () => {
+    open(importDetailDto({ outcome: { calculated: 56_206, reference_estimated: 56_206, pending: 6_956, blocked: 0, held: 0, duplicate: 271 }, review: reviewDto({ rows_read: 63_433, methods: { real_consumption: 0, estimated_consumption: 0, pending: 63_433 } }) }));
+
+    expect(text('[data-testid="verdict-title"]')).toBe('El 89 % de tus viajes se puede calcular');
+    expect(text('[data-testid="verdict-support"]')).toContain('56.206 de 63.162 viajes tienen los datos necesarios.');
+    expect(text('[data-testid="verdict-retained"]')).toBe('271 retenidos no entran al porcentaje.');
+  });
+
   it('el veredicto dice el porcentaje de viajes calculables con una barra con su texto y la línea de apoyo', () => {
     open();
 
@@ -334,13 +342,13 @@ describe('ImportReviewDialogComponent: revisión de una carga', () => {
       expect(text('[data-testid="footprint-coverage"] .sr-only')).toContain('no necesariamente representa el porcentaje de emisiones cubiertas');
     });
 
-    it('con viajes retenidos dice cuántos no están sumados y enlaza a Calidad de datos filtrado por esa carga', () => {
+    it('con viajes retenidos dice cuántos no están sumados y enlaza a la revisión de viajes por confirmar en Cargas, filtrada por esa carga', () => {
       open(importDetailDto({ footprint: importFootprintDto({ trips: { calculated: 7, pending: 2, blocked: 1, duplicate: 0, possible_duplicate: 12 } }) }), importSummaryDto({ id: 'imp-1' }));
       const link = q('[data-testid="review-duplicates-link"]') as HTMLAnchorElement;
 
       expect(text('[data-testid="footprint-possible-duplicates"]')).toContain('12 operaciones por revisar (posibles duplicados) no están sumadas');
       expect(link.textContent!.trim()).toBe('Revisar posibles duplicados');
-      expect(link.getAttribute('href')).toBe('/calidad?import_file_id=imp-1');
+      expect(link.getAttribute('href')).toBe('/cargas?import_file_id=imp-1');
     });
 
     it('sin viajes retenidos no aparece la frase ni el enlace', () => {

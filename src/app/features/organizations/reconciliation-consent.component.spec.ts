@@ -114,7 +114,7 @@ describe('ReconciliationConsentComponent: autorizaciones de conciliación', () =
     rescan.flush({ data: { relationships: [], candidates_created: 3, completed: true } });
     fixture.detectChanges();
 
-    expect(toast).toHaveBeenCalledWith('Permiso guardado. Encontramos 3 posibles viajes compartidos. Revísalos en Calidad de datos → Operaciones compartidas.');
+    expect(toast).toHaveBeenCalledWith('Permiso guardado. Encontramos 3 posibles viajes compartidos. Revísalos en la pestaña «Operaciones compartidas» de esta página.');
     expect(q<HTMLInputElement>('[data-testid="switch-matching"]')!.checked).toBeTrue();
     expect(q<HTMLInputElement>('[data-testid="switch-share"]')!.disabled).toBeFalse();
   });

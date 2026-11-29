@@ -99,3 +99,18 @@ export function periodRangeLabel(from: string, to: string): string | null {
 
   return first === last ? first : `${first} a ${last}`;
 }
+
+/**
+ * Periodo con datos más reciente: el primero de la lista de periodos cargados (el servidor la entrega con el más reciente primero), que es el que el Resumen abre por
+ * defecto; `null` si la empresa aún no tiene cargas. Reportes y Mis emisiones abren en él en vez de en el año en curso, que puede estar vacío.
+ */
+export function latestDataPeriod(periods: readonly PeriodRange[]): PeriodRange | null {
+  return periods[0] ? { from: periods[0].from, to: periods[0].to } : null;
+}
+
+/** Primer año (calendario) con datos de una lista de periodos cargados; `null` si no hay ninguno con fecha válida. */
+export function firstDataYear(periods: readonly PeriodRange[]): number | null {
+  const years = periods.map((p) => ISO_DAY.exec(p.from)?.[1]).filter((y): y is string => y !== undefined).map(Number);
+
+  return years.length === 0 ? null : Math.min(...years);
+}

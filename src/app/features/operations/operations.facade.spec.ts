@@ -5,16 +5,17 @@ import { buildUser, membership, ORG_COORDINADORA, ORG_ENVIA } from '../../../tes
 import { EXPORTS_URL, OPERATIONS_URL, capped, exportJobDto, operationTripDtos, operationsPageBody, tabCountsDto, tripDetailDto } from '../../../testing/operations';
 import { provideTestApp, signInAs } from '../../../testing/providers';
 import { SessionStore } from '../../core/auth/session.store';
-import { OrganizationContext } from '../../core/org/organization-context';
 import { OperationExportsFacade } from './operation-exports.facade';
-import { OperationsFacade, SEARCH_DEBOUNCE_MS } from './operations.facade';
+import { OperationsFacade } from './operations.facade';
+import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/timing';
+import { switchCompany } from '../../../testing/switch-company';
 
 describe('OperationsFacade', () => {
   let http: HttpTestingController;
   let facade: OperationsFacade;
   const lists = (): TestRequest[] => http.match((r) => r.url === OPERATIONS_URL && r.method === 'GET');
   const list = (): TestRequest => http.expectOne((r) => r.url === OPERATIONS_URL && r.method === 'GET');
-  const summary = (): TestRequest => http.expectOne((r) => r.url === `${OPERATIONS_URL}/summary`);
+  const summary = (): TestRequest => http.expectOne((r) => r.url === `${OPERATIONS_URL}/summary` && !r.params.has('exact'));
   const noSummary = (): void => expect(http.match((r) => r.url === `${OPERATIONS_URL}/summary`).length).toBe(0);
 
   function setup(roles: string[] = ['ORG_VIEWER']): void {
@@ -32,13 +33,38 @@ describe('OperationsFacade', () => {
   }
 
   beforeEach(() => setup());
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.match((r) => r.url === `${OPERATIONS_URL}/summary` && r.params.has('exact')); // el conteo exacto pendiente no es lo que prueba cada caso
+    http.verify();
+  });
 
-  it('al cargar pide la primera página de 8 sin cursor, los conteos de las pestañas y guarda el total acotado de la primera página', () => {
+  it('si un conteo llega acotado pide después el exacto (exact=true) y lo reemplaza', () => {
+    facade.load();
+    list().flush(operationsPageBody(operationTripDtos(8), { next: 'cur-2', total: capped(10000, true) }));
+    summary().flush({ data: tabCountsDto({ all: capped(10000, true), shared: capped(10000, true) }), meta: {} });
+
+    expect(facade.summary.data()?.all).toEqual({ value: 10000, capped: true });
+    http.expectOne((r) => r.url === `${OPERATIONS_URL}/summary` && r.params.get('exact') === 'true').flush({ data: tabCountsDto({ all: capped(56321), shared: capped(900) }), meta: {} });
+
+    expect(facade.summary.data()?.all).toEqual({ value: 56321, capped: false });
+    expect(facade.summary.data()?.shared).toEqual({ value: 900, capped: false });
+  });
+
+  it('si el conteo exacto falla, los chips conservan el acotado sin error', () => {
+    facade.load();
+    list().flush(operationsPageBody(operationTripDtos(8), { next: 'cur-2', total: capped(10000, true) }));
+    summary().flush({ data: tabCountsDto({ all: capped(10000, true) }), meta: {} });
+    http.expectOne((r) => r.url === `${OPERATIONS_URL}/summary` && r.params.get('exact') === 'true').flush(null, { status: 500, statusText: 'x' });
+
+    expect(facade.summary.data()?.all).toEqual({ value: 10000, capped: true });
+    expect(facade.summary.status()).toBe('ready');
+  });
+
+  it('al cargar pide la primera página de 15 sin cursor, los conteos de las pestañas y guarda el total acotado de la primera página', () => {
     facade.load();
     const request = list();
 
-    expect(request.request.params.get('limit')).toBe('8');
+    expect(request.request.params.get('limit')).toBe('15');
     expect(request.request.params.get('view')).toBe('all');
     expect(request.request.params.has('cursor')).toBeFalse();
     request.flush(operationsPageBody(operationTripDtos(8), { next: 'cur-2', total: capped(10000, true) }));
@@ -81,8 +107,8 @@ describe('OperationsFacade', () => {
     second.flush(operationsPageBody(operationTripDtos(8, 9), { next: 'cur-3' }));
 
     expect(facade.pageIndex()).toBe(1);
-    expect(facade.from()).toBe(9);
-    expect(facade.to()).toBe(16);
+    expect(facade.from()).toBe(16);
+    expect(facade.to()).toBe(23);
     expect(facade.total()).toEqual({ value: 60, capped: false });
     expect(facade.hasPrevious()).toBeTrue();
 
@@ -92,7 +118,7 @@ describe('OperationsFacade', () => {
     expect(third.request.params.get('cursor')).toBe('cur-3');
     third.flush(operationsPageBody(operationTripDtos(8, 17)));
     expect(facade.hasNext()).toBeFalse();
-    expect(facade.to()).toBe(24);
+    expect(facade.to()).toBe(38);
 
     facade.previous();
     expect(list().request.params.get('cursor')).toBe('cur-2');
@@ -182,6 +208,54 @@ describe('OperationsFacade', () => {
 
     expect(request.request.params.get('limit')).toBe('50');
     noSummary();
+  });
+
+  it('el tamaño por defecto es 15 (sin limit en la URL), un limit=10 de un enlace se respeta y uno desconocido (8, 7) vuelve a 15', () => {
+    expect(facade.pageSize()).toBe(15);
+    expect(facade.urlParams()['limit']).toBeNull();
+    facade.restore(convertToParamMap({ limit: '10' }));
+    expect(facade.pageSize()).toBe(10);
+    expect(facade.urlParams()['limit']).toBe('10');
+    facade.restore(convertToParamMap({ limit: '8' }));
+    expect(facade.pageSize()).toBe(15);
+    facade.restore(convertToParamMap({ limit: '15' }));
+    expect(facade.urlParams()['limit']).toBeNull();
+  });
+
+  it('«Ajustar a la pantalla»: limit=auto se lee y se escribe en la URL, se omite con 15 y uno desconocido vuelve a 15', () => {
+    facade.restore(convertToParamMap({ limit: 'auto' }));
+    expect(facade.fitMode()).toBeTrue();
+    expect(facade.pageSize()).toBe(15);
+    expect(facade.urlParams()['limit']).toBe('auto');
+    facade.restore(convertToParamMap({ limit: 'AUTO' }));
+    expect(facade.fitMode()).toBeFalse();
+    expect(facade.pageSize()).toBe(15);
+    expect(facade.urlParams()['limit']).toBeNull();
+  });
+
+  it('el tamaño medido pide una página nueva solo si cambió y solo en modo ajuste; elegir un tamaño fijo sale del modo', () => {
+    loaded();
+    facade.applyFitSize(9);
+    expect(lists().length).toBe(0);
+    expect(facade.pageSize()).toBe(15);
+
+    facade.setFitMode();
+    expect(lists().length).toBe(0);
+    facade.applyFitSize(15);
+    expect(lists().length).toBe(0);
+    facade.applyFitSize(9);
+    const request = list();
+    expect(request.request.params.get('limit')).toBe('9');
+    expect(request.request.params.has('cursor')).toBeFalse();
+    expect(facade.urlParams()['limit']).toBe('auto');
+    request.flush(operationsPageBody(operationTripDtos(8), {}));
+    facade.applyFitSize(9);
+    expect(lists().length).toBe(0);
+
+    facade.setPageSize(10);
+    expect(facade.fitMode()).toBeFalse();
+    expect(list().request.params.get('limit')).toBe('10');
+    expect(facade.urlParams()['limit']).toBe('10');
   });
 
   it('la búsqueda espera 300 ms: teclear seguido pide UNA sola vez, con el texto final recortado', fakeAsync(() => {
@@ -391,7 +465,7 @@ describe('OperationsFacade', () => {
     facade.open('trip-1');
     http.expectOne(`${OPERATIONS_URL}/trip-1`).flush({ data: tripDetailDto(), meta: {} });
 
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
 
     expect(facade.list.data()).toBeNull();
     expect(facade.summary.data()).toBeNull();
@@ -599,7 +673,7 @@ describe('OperationsFacade', () => {
       loaded();
       facade.exportReport();
       const request = exportRequest();
-      TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+      switchCompany(ORG_COORDINADORA.id);
 
       expect(request.cancelled).toBeTrue();
       expect(facade.exporting()).toBeFalse();

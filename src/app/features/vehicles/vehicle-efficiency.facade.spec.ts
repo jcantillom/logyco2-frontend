@@ -5,9 +5,9 @@ import { provideTestApp, signInAs } from '../../../testing/providers';
 import { EFFICIENCY_URL, apiError, appliedDto, declareOutDto, recordDto, viewDto } from '../../../testing/vehicle-efficiency';
 import { pagedBody, vehicleDto, VEHICLES_ORG_URL } from '../../../testing/vehicles';
 import { SessionStore } from '../../core/auth/session.store';
-import { OrganizationContext } from '../../core/org/organization-context';
 import { EfficiencyDeclaration } from '../../domain/models/vehicle-efficiency';
 import { VehicleEfficiencyFacade } from './vehicle-efficiency.facade';
+import { switchCompany } from '../../../testing/switch-company';
 
 const DECLARATION: EfficiencyDeclaration = { value: '6.9', unit: 'km/gal', origin: 'DECLARED', basis: 'THEORETICAL', note: null, measuredOn: null };
 
@@ -210,7 +210,7 @@ describe('VehicleEfficiencyFacade', () => {
     facade.declare(DECLARATION);
     const late = put();
 
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
 
     expect(facade.view.status()).toBe('idle');
     expect(facade.outcome()).toBeNull();

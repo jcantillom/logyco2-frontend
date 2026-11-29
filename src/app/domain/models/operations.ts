@@ -6,7 +6,7 @@ import { EfficiencyBasis, EfficiencyOrigin } from './vehicle-efficiency';
 export type TripStatus = 'CALCULATED' | 'PENDING' | 'BLOCKED' | 'DUPLICATE';
 export type OperationsView = 'all' | 'calculated' | 'pending' | 'issues' | 'shared';
 /** Qué viajes entran en la lista: los que cuentan (por defecto), los duplicados confirmados, los retenidos por revisar o todos con su estado. */
-export type DedupFilter = 'counted' | 'duplicates' | 'held' | 'all_states';
+export type DedupFilter = 'counted' | 'duplicates' | 'auto_resolved' | 'held' | 'all_states';
 /** Cómo entró el viaje: desde un archivo de carga o registrado a mano. */
 export type TripSource = 'FILE' | 'MANUAL';
 export type SharedStateCode = 'POSSIBLE_MATCH' | 'CONFIRMED_MATCH' | 'CONFLICTING_DATA';
@@ -46,6 +46,10 @@ export interface OperationTrip {
   readonly reason: string | null;
   readonly reasonLabel: string | null;
   readonly dedupStatus: string;
+  /** Regla de duplicados que lo marcó (R1 a R6, R3a); `null` si es único o el servidor no la informa. */
+  readonly dedupRule: string | null;
+  /** Lo resolvió el sistema solo (regla R3a), no una persona; nunca suma a los totales. */
+  readonly autoResolved: boolean;
   readonly importFileId: string;
   readonly fileName: string;
   readonly rowNumber: number;
@@ -89,6 +93,13 @@ export interface OperationsFilter {
 export interface ReportFile {
   readonly blob: Blob;
   readonly fileName: string;
+}
+
+/** Lo que acota la descarga de pendientes en formato plantilla (`from` y `to` van juntos o ninguno). */
+export interface PendingTemplateScope {
+  readonly importFileId?: string;
+  readonly from?: string;
+  readonly to?: string;
 }
 
 export interface OperationsListRequest {
@@ -146,6 +157,12 @@ export interface TripHistoryEvent {
 }
 
 /** Lo guardado de un viaje, pedido solo al abrir el panel de detalle. */
+/** Un viaje enlazado a otro por una corrección. */
+export interface TripLink {
+  readonly id: string;
+  readonly tripId: string | null;
+}
+
 export interface TripDetail {
   readonly id: string;
   readonly tripId: string | null;
@@ -189,11 +206,25 @@ export interface TripDetail {
   readonly corrected: TripCorrected | null;
   readonly declared: TripDeclared | null;
   readonly source: TripSource;
+  /** Corrección: el viaje al que este reemplaza y el que lo reemplazó (`null` si no hay). */
+  readonly supersedes: TripLink | null;
+  readonly supersededBy: TripLink | null;
   /** Quién lo registró (solo viajes manuales; `null` si la persona ya no existe). */
   readonly registeredByName: string | null;
   /** El servidor dice si se puede anular (solo viajes manuales sin confirmación con una vinculada) y, si no, por qué (texto en español). */
   readonly voidable: boolean;
   readonly voidBlockedReason: string | null;
+  /** Etiqueta de calidad del dato que calculó el servidor (`null` en un servidor anterior). */
+  readonly quality: TripQuality | null;
+}
+
+export type TripQualityCode = 'HIGH' | 'MEDIUM' | 'REFERENCE' | 'INCOMPLETE';
+
+/** Qué tan confiable es el dato del viaje (Alta, Media, Referencial o Incompleto) y por qué; no declara conformidad con ninguna norma. */
+export interface TripQuality {
+  readonly code: TripQualityCode;
+  readonly level: string;
+  readonly reasons: readonly string[];
 }
 
 /** El registro de rendimiento del vehículo usado para calcular el viaje; `isCurrent = false` si el vehículo tiene ahora otro (el viaje no se recalcula solo). */
@@ -262,6 +293,8 @@ export interface CompletionField {
   readonly options: readonly CompletionOption[] | null;
   readonly range: { readonly minExclusive: string; readonly max: string } | null;
   readonly hint: string | null;
+  /** Solo en `distance_km`: las procedencias que se pueden declarar (`USER`, `ODOMETER`); la primera es la predeterminada. `null` en los demás datos. */
+  readonly sourceOptions: readonly CompletionOption[] | null;
 }
 
 export interface CompletionState {
@@ -276,6 +309,9 @@ export interface CompletionState {
   readonly missing: readonly string[];
   readonly fields: readonly CompletionField[];
 }
+
+/** Clave, dentro de `CompletionInput.values`, de la procedencia de la distancia declarada (`USER` | `ODOMETER`); solo se envía junto con `distance_km`. */
+export const DISTANCE_SOURCE_FIELD = 'distance_source';
 
 /** Lo que la persona escribió, por ruta con punto; solo lo no vacío se envía. */
 export interface CompletionInput {

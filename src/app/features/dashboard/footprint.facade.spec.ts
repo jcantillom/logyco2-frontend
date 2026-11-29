@@ -4,8 +4,8 @@ import { buildUser, membership, ORG_COORDINADORA, ORG_ENVIA } from '../../../tes
 import { FOOTPRINT_URL, bucketDto, footprintDto } from '../../../testing/footprint';
 import { provideTestApp, signInAs } from '../../../testing/providers';
 import { SessionStore } from '../../core/auth/session.store';
-import { OrganizationContext } from '../../core/org/organization-context';
 import { FootprintFacade } from './footprint.facade';
+import { switchCompany } from '../../../testing/switch-company';
 
 describe('FootprintFacade', () => {
   let facade: FootprintFacade;
@@ -75,7 +75,7 @@ describe('FootprintFacade', () => {
   it('al cambiar de empresa se limpia la huella', () => {
     facade.load('ALL');
     request().flush({ data: footprintDto() });
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
 
     expect(facade.footprint.data()).toBeNull();
   });

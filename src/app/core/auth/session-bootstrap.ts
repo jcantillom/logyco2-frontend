@@ -1,9 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { AppError } from '../errors/app-error';
 import { firstValueFrom, timeout } from 'rxjs';
 import { AuthFacade } from './auth.facade';
-import { CrossTabSession } from './cross-tab-session';
+import { CrossTabSession, SessionSignal } from './cross-tab-session';
 import { LandingPolicy } from './landing-policy';
+import { SessionKeepAlive } from './session-keep-alive';
+import { SessionRefreshService } from './session-refresh.service';
 import { SessionStore } from './session.store';
 
 /** Si el backend no responde, se arranca sin sesión en lugar de bloquear la aplicación. */
@@ -24,19 +27,47 @@ export class SessionBootstrap {
   private readonly crossTab = inject(CrossTabSession);
   private readonly router = inject(Router);
   private readonly landing = inject(LandingPolicy);
+  private readonly keepAlive = inject(SessionKeepAlive);
+  private readonly refresher = inject(SessionRefreshService);
 
   /** Nunca lanza: en caso de duda la persona queda sin sesión y el guard la lleva a `/login`. */
   async restore(): Promise<void> {
     this.crossTab.listen((signal) => this.onRemoteSignal(signal));
+    this.keepAlive.start();
+    // Se lee ANTES de pedir `/auth/me`: un 401 sin sesión limpia el estado (y la pista).
+    const mayRefresh = this.session.hadRefreshableSession();
 
     try {
       await firstValueFrom(this.auth.refreshUser().pipe(timeout(RESTORE_TIMEOUT_MS)));
-    } catch {
-      // `AuthFacade` ya dejó el estado coherente (sin sesión, o identidad pendiente de invitación).
+    } catch (error: unknown) {
+      // 401: el token caducó pero quizá la sesión sea renovable (cookie de refresh vigente): se intenta una vez.
+      // Solo si la última sesión era renovable: con el refresh deshabilitado no hay ninguna petición de más.
+      if (error instanceof AppError && error.status === 401 && mayRefresh) {
+        const outcome = await this.refresher.refresh();
+        if (outcome === 'ok') await this.reload();
+        else if (outcome === 'transient') this.session.rememberRefreshable();
+      }
+      // Si no, `AuthFacade` ya dejó el estado coherente (sin sesión, o identidad pendiente de invitación).
     }
   }
 
-  private onRemoteSignal(signal: 'login' | 'logout'): void {
+  private async reload(): Promise<void> {
+    try {
+      await firstValueFrom(this.auth.refreshUser().pipe(timeout(RESTORE_TIMEOUT_MS)));
+    } catch {
+      // Sin sesión: el guard lleva a `/login`.
+    }
+  }
+
+  private onRemoteSignal(signal: SessionSignal): void {
+    if (signal === 'refreshed') {
+      // Otra pestaña renovó: las cookies ya son nuevas; se relee `/auth/me` para adoptar la nueva caducidad.
+      if (!this.session.isAuthenticated()) return;
+      this.keepAlive.adoptRemoteRefresh();
+      this.auth.refreshUser().subscribe({ error: () => undefined });
+      return;
+    }
+
     if (signal === 'logout') {
       if (this.session.hasIdentity()) this.auth.applyRemoteLogout();
       return;

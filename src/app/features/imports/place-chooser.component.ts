@@ -101,7 +101,7 @@ const KM = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 });
           <textarea rows="2" [attr.maxlength]="noteMax" data-testid="chooser-note" [value]="note()" (input)="note.set($any($event.target).value)"></textarea>
         </label>
 
-        <p class="scope" [id]="uid + '-scope'" data-testid="chooser-scope">Tu elección vale para toda tu empresa: cada vez que aparezca este texto se usará este municipio. Puedes deshacerla en Configuración.</p>
+        <p class="scope" [id]="uid + '-scope'" data-testid="chooser-scope">Tu elección vale para toda tu empresa: cada vez que aparezca este texto se usará este municipio. Puedes quitar la selección en Configuración.</p>
 
         <div class="actions">
           <button type="submit" class="btn btn-primary btn-sm" data-testid="chooser-submit" [disabled]="!selectedCandidate() || facade.busy() !== null" [attr.aria-busy]="busy()">{{ busy() ? 'Guardando…' : 'Elegir este municipio' }}</button>

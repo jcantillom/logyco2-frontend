@@ -16,6 +16,8 @@ export class EmissionsFacade {
   readonly vehicles = this.registry.track(new ScopedResource<VehicleCatalog>());
   readonly fuels = this.registry.track(new ScopedResource<readonly EmissionFactor[]>());
   readonly simulation = this.registry.track(new ScopedResource<Simulation>());
+  /** Lo último que se envió a calcular: con la respuesta permite mostrar las fórmulas con los valores de la persona (nada se calcula en el cliente). */
+  readonly lastInput = signal<SimulationInput | null>(null);
 
   /** Combustible que muestra la tarjeta del factor (y usa el ejemplo de la fórmula 3); sin elección, el primero que informa el servidor. */
   readonly fuelCode = signal<string | null>(null);
@@ -34,6 +36,7 @@ export class EmissionsFacade {
   }
 
   simulate(input: SimulationInput): void {
+    this.lastInput.set(input);
     this.simulation.load(this.repository.simulate(input));
   }
 }

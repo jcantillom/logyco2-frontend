@@ -53,3 +53,8 @@ Por pestaña: cargando, error con reintento y vacío («Sin usuarios» / «Sin i
 ## 9. Cómo extender
 - Nueva acción de membresía: añadir al mapa `ACTIONS` y asegurarse de que el backend la permita.
 - Nuevo rol invitable: `INVITABLE_ROLES`/`TEAM_ROLES` (`domain/models/users`) y `roleLabel` (`shared/ui/labels`).
+
+## 10. Auditoría de diseño: resumen de una línea y tabla sin scroll (2026-11-28) [V]
+- Las 4 tarjetas KPI se reemplazan por una línea de resumen (`data-testid="users-summary"`): «6 usuarios · 6 activos · 0 invitaciones pendientes» (+ «· N inactivos» solo si hay); cada elemento es un botón que filtra (`summary-total`, `summary-active`, `summary-invitations`, `summary-inactive`). Cifras con `formatCount` (es-CO).
+- Las tarjetas de roles (Administrador, Analista, Consulta) viven solo en la pestaña «Roles y permisos»; «Usuarios» muestra únicamente la tabla.
+- Cabecera `dense` sin paisaje; ruta `usuarios` con `fit: true`. Filas fijas de 56 px (elipsis + título en el correo) y filas por página según el alto disponible (`watchFit` + `userRowsFor`, 3–25; 6 por defecto si la página hace scroll normal): `UsersFacade.usersPageSize` es ahora una señal y `setUsersPageSize` repite la consulta en la página 1 si cambia. A 800 px caben 5 filas y el pie termina en 662 de 706 px. La vista de tarjetas por fila usa consulta de contenedor (`@container (max-width: 930px)`).

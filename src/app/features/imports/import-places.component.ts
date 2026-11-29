@@ -47,7 +47,7 @@ export const PLACES_PAGE_SIZE = 6;
 
         @if (places().length > 0) {
           <p data-testid="places-summary">{{ summary() }}</p>
-          <p class="small" data-testid="places-scope">No elegimos por ti. Lo que elijas vale para toda tu empresa y puedes deshacerlo en Configuración.</p>
+          <p class="small" data-testid="places-scope">No elegimos por ti. Lo que elijas vale para toda tu empresa y puedes quitar la selección en Configuración.</p>
           @if (resolution().truncated) { <p class="small" data-testid="places-truncated">Se muestran los {{ count(places().length) }} lugares con más viajes.</p> }
           @if (!canChoose()) { <p class="small" data-testid="places-readonly">Quien tiene permiso para cargar información puede elegir estos lugares.</p> }
 

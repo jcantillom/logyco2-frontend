@@ -16,11 +16,12 @@
 | Modelos, puertos, adaptadores, ApiClient, DTO, mappers, `providers.ts` | [domain-infrastructure.md](domain-infrastructure.md) |
 | Layouts, componentes UI (paginadores, logos, campana), gráficos | [shared.md](shared.md) |
 | Scripts, dependencias, build/lint/test, tsconfig | [tooling.md](tooling.md) |
+| Revisión de arquitectura y calidad (hallazgos y propuestas) | [architecture-review-frontend.md](architecture-review-frontend.md) |
 | Cualquier pantalla/feature | [features/README.md](features/README.md) (índice) → `features/<feature>.md` (p. ej. [features/intelligence.md](features/intelligence.md), [features/emissions.md](features/emissions.md)) |
 | Historial de cambios del desarrollo | [CHANGELOG-dev.md](CHANGELOG-dev.md) |
 | Bitácora de tareas de cambios grandes (specs, tareas, log) | `docs/tasks/` (un archivo por cambio grande) |
 
-Features documentadas: auth (incluye `onboarding`), calidad-de-datos, dashboard, emissions, imports, intelligence, operaciones-logisticas, organizations, platform, settings, system, users, vehicles.
+Features documentadas: analytics-bi ([features/analitica-bi.md](features/analitica-bi.md)), auth (incluye `onboarding`), dashboard, emissions, imports, intelligence, operaciones-logisticas, organizations, reduction-plan ([features/reduction-plan.md](features/reduction-plan.md); capas, facade, estado vacío, Resumen y Trayectoria), platform, settings, system, users, vehicles.
 
 ## Resumen de arquitectura
 

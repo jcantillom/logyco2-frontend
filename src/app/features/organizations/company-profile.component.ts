@@ -16,7 +16,9 @@ import { OrgRequiredComponent } from '../../shared/ui/org-required.component';
 import { PageHeroComponent } from '../../shared/ui/page-hero.component';
 import { ResourceStateComponent } from '../../shared/ui/resource-state.component';
 import { HomeFacade } from '../dashboard/home.facade';
-import { OrganizationLogoStore } from './logo.store';
+import { OrganizationLogoStore } from '../../core/org/logo.store';
+import { companyAddressText } from './company-address';
+import { CompanyActivityComponent } from './company-activity.component';
 import { CompanyLinksComponent } from './company-links.component';
 import { CompanyProfileFacade } from './company-profile.facade';
 
@@ -35,56 +37,59 @@ const TABS: readonly { id: TabId; label: string; icon: string }[] = [
 /** «Datos de mi empresa»: información general y de contacto (editable lo no sensible), actividad, empresas vinculadas y configuración. */
 @Component({
   selector: 'app-company-profile',
-  imports: [DatePipe, RouterLink, ReactiveFormsModule, CompanyLinksComponent, OrgRequiredComponent, PageHeroComponent, ResourceStateComponent],
+  imports: [DatePipe, RouterLink, ReactiveFormsModule, CompanyActivityComponent, CompanyLinksComponent, OrgRequiredComponent, PageHeroComponent, ResourceStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     `
-      .tabs { display: flex; flex-wrap: wrap; gap: 4px 44px; margin-top: 6px; padding: 0 4px; border-bottom: 1px solid var(--c-bd); overflow: visible; }
-      .tab { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 10px; padding: 12px 2px 11px; cursor: pointer; color: var(--c-text2); font-weight: 600; font-size: 0.98rem; border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color 0.15s, border-color 0.15s; }
+      :host { display: block; container-type: inline-size; }
+      .tabs { display: flex; flex-wrap: wrap; gap: 4px 36px; margin: 0; padding: 0 4px; border-bottom: 1px solid var(--c-bd); overflow: visible; }
+      .tab { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 10px; padding: 8px 2px 8px; cursor: pointer; color: var(--c-text2); font-weight: 600; font-size: 0.98rem; border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color 0.15s, border-color 0.15s; }
       .tab:hover { color: var(--c-head); border-bottom-color: var(--c-bd); }
       .tab:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; border-radius: 6px; }
       .tab[aria-selected='true'] { color: var(--c-accent); border-bottom-color: var(--c-primary); }
       .tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-      .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-      .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-      .card { border-radius: 16px; padding: 18px 20px; }
-      .head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+      .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+      .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+      .card { border-radius: 16px; padding: 14px 18px; }
+      .head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
       .head .txt { flex: 1; min-width: 0; }
       .head h2 { margin: 0; font-size: 1.15rem; color: var(--c-head); }
       .head p { margin: 2px 0 0; color: var(--c-mu); font-size: 0.82rem; }
-      .ico { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 12px; background: var(--c-ok-soft); color: var(--c-accent); }
-      .ico svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+      .ico { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: var(--c-ok-soft); color: var(--c-accent); }
+      .ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
       .edit { display: inline-flex; align-items: center; gap: 6px; }
       .edit svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
       .rows { margin: 0; }
-      .rows > div { display: grid; grid-template-columns: minmax(120px, 0.7fr) 1.3fr; gap: 12px; align-items: center; padding: 12px 4px; border-top: 1px solid var(--c-bd); }
+      .rows > div { display: grid; grid-template-columns: minmax(120px, 0.7fr) 1.3fr; gap: 12px; align-items: center; padding: 5px 4px; border-top: 1px solid var(--c-bd); }
       .rows dt { color: var(--c-head); font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 6px; }
       .rows dt svg { width: 13px; height: 13px; fill: none; stroke: var(--c-mute2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
       .rows dd { margin: 0; color: var(--c-head); overflow-wrap: anywhere; }
       .rows dd.none { color: var(--c-mute2); }
       .chips { display: flex; flex-wrap: wrap; gap: 6px; }
       .contact { list-style: none; margin: 0; padding: 0; }
-      .contact li { display: flex; align-items: center; gap: 14px; padding: 12px 4px; border-top: 1px solid var(--c-bd); overflow-wrap: anywhere; }
+      .contact li { display: flex; align-items: center; gap: 14px; padding: 6px 4px; border-top: 1px solid var(--c-bd); overflow-wrap: anywhere; }
       .contact li svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--c-mu); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
       .contact li.none { color: var(--c-mute2); }
       .contact a { color: var(--c-head); text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
       .contact a:hover { color: var(--c-accent); }
-      .lock { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--c-s2); color: var(--c-mu); font-size: 0.82rem; }
+      .lock { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; padding: 7px 12px; border-radius: 10px; background: var(--c-s2); color: var(--c-mu); font-size: 0.82rem; }
       .lock svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-      .type { padding: 12px; border: 1px solid var(--c-bd); border-radius: 12px; background: var(--c-s2); }
-      .type strong { color: var(--c-head); } .type small { color: var(--c-mu); margin-left: 6px; }
-      .type p { margin: 4px 0 0; color: var(--c-mu); font-size: 0.84rem; }
-      .types { display: flex; flex-direction: column; gap: 10px; }
-      .link { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--c-bd); }
+      .type { padding: 10px 12px; border: 1px solid var(--c-bd); border-radius: 12px; background: var(--c-s2); }
+      .type strong { color: var(--c-head); }       .type p { margin: 4px 0 0; color: var(--c-mu); font-size: 0.84rem; }
+      .types { display: flex; flex-direction: column; gap: 8px; }
+      .link { display: flex; align-items: center; gap: 12px; padding: 5px 12px; border-top: 1px solid var(--c-bd); }
       .link:first-child { border-top: 0; }
+      .link .ico { width: 30px; height: 30px; border-radius: 8px; } .link .ico svg { width: 17px; height: 17px; }
       .link .nm { flex: 1; min-width: 0; } .link .nm strong { display: block; color: var(--c-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .link .nm span { color: var(--c-mu); font-size: 0.8rem; }
       .linkbox { border: 1px solid var(--c-bd); border-radius: 12px; overflow: hidden; }
-      .more { all: unset; cursor: pointer; display: inline-block; margin-top: 12px; font-size: 0.9rem; font-weight: 600; color: var(--c-accent); }
+      .more { all: unset; cursor: pointer; display: inline-block; margin-top: 8px; font-size: 0.9rem; font-weight: 600; color: var(--c-accent); }
       .more:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; border-radius: 4px; }
-      .profile { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--c-bd); }
+      .profile { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--c-bd); }
+      .done { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 4px 12px 4px 8px; border-radius: 999px; background: var(--c-ok-soft); color: var(--c-accent); font-size: 0.86rem; font-weight: 600; }
+      .done svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
       .pline { display: flex; justify-content: space-between; gap: 8px; font-size: 0.88rem; } .pline strong { color: var(--c-head); } .pline span { color: var(--c-mu); }
       .pend { margin: 0 0 8px; color: var(--c-mu); font-size: 0.84rem; } .pend b { color: var(--c-head); font-weight: 600; }
-      .bar { height: 10px; border-radius: 999px; background: var(--c-s3); overflow: hidden; margin: 6px 0 14px; }
+      .bar { height: 8px; border-radius: 999px; background: var(--c-s3); overflow: hidden; margin: 6px 0 10px; }
       .bar i { display: block; height: 100%; background: var(--c-primary); border-radius: 999px; }
       .tbl { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
       .tbl th { text-align: left; padding: 10px 12px; background: var(--c-s2); color: var(--c-head); font-weight: 700; }
@@ -102,12 +107,14 @@ const TABS: readonly { id: TabId; label: string; icon: string }[] = [
       .logo-actions .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
       input[type='file'].sr { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
       fieldset[disabled] .input { background: var(--c-s2); color: var(--c-mu); cursor: not-allowed; }
-      @media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } }
+      /* Solo donde sobra alto: en ventanas bajas la vista ya no cabe sin desplazar y este resumen es prescindible. */
+      @media (max-height: 900px) { .activity { display: none; } }
+      @container (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
     `,
   ],
   template: `
     <div class="page">
-      <app-page-hero title="Datos de mi empresa" subtitle="Información de la organización, su actividad y configuración en LoGyCO₂." />
+      <app-page-hero title="Datos de mi empresa" subtitle="Información de la organización, su actividad y configuración en LoGyCO₂." [dense]="true" [art]="false" />
 
       <app-org-required>
         <app-resource-state [status]="home.organization.status()" [error]="home.organization.error()" (retry)="home.reload()">
@@ -153,6 +160,45 @@ const TABS: readonly { id: TabId; label: string; icon: string }[] = [
                       </p>
                     </section>
 
+                    <section class="card" aria-labelledby="act-title">
+                      <div class="head">
+                        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 15l3-4 3 2 5-6" /></svg></span>
+                        <div class="txt"><h2 id="act-title">Actividad y sector</h2><p>Clasifica tu huella de carbono y resume qué tan completo está el perfil.</p></div>
+                      </div>
+                      @if (org.types.length > 0) {
+                        <div class="types" data-testid="types">
+                          @for (t of org.types; track t.code) {
+                            <div class="type"><strong>{{ t.name }}</strong>@if (typeDescription(t.code); as d) { <p>{{ d }}</p> }</div>
+                          }
+                        </div>
+                      } @else {
+                        <div class="empty" data-testid="types"><strong>Sin tipo asignado</strong>Un administrador de la plataforma debe asignarlo.</div>
+                      }
+                      <div class="profile" data-testid="profile-completeness">
+                        @if (complete()) {
+                          <p class="done" data-testid="profile-complete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Perfil completo</p>
+                        } @else {
+                          <div class="pline"><strong>Perfil de la empresa</strong><span data-testid="completeness">{{ completed() }} de {{ checklist().length }} datos completos</span></div>
+                          <div class="bar" role="progressbar" aria-label="Perfil completo" [attr.aria-valuenow]="percent()" aria-valuemin="0" aria-valuemax="100"><i [style.width.%]="percent()"></i></div>
+                          @if (pendingMine().length > 0) {
+                            <p class="pend" data-testid="pending-mine"><b>Puedes completar:</b> {{ pendingMine().join(', ') }}.</p>
+                            @if (canEdit()) { <button type="button" class="btn btn-secondary btn-sm" (click)="openEdit(org, 'contact')">Completar datos de contacto</button> }
+                          }
+                          @if (pendingPlatform().length > 0) { <p class="pend" data-testid="pending-platform"><b>Lo completa la plataforma:</b> {{ pendingPlatform().join(', ') }}.</p> }
+                        }
+                      </div>
+                    </section>
+
+                    <section class="card activity" aria-labelledby="activity-title">
+                      <div class="head">
+                        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6M20 16v-9" /></svg></span>
+                        <div class="txt"><h2 id="activity-title">Tu empresa en LoGyCO₂</h2><p>Lo que ya tienes registrado en la plataforma.</p></div>
+                      </div>
+                      <app-company-activity />
+                    </section>
+                  </div>
+
+                  <div class="col">
                     <section class="card" aria-labelledby="contact-title">
                       <div class="head">
                         <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" /></svg></span>
@@ -165,34 +211,6 @@ const TABS: readonly { id: TabId; label: string; icon: string }[] = [
                         <li [class.none]="!location(org)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" /></svg>{{ location(org) ?? 'Dirección no registrada' }}</li>
                         <li [class.none]="!org.website"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></svg>@if (org.website) { <a [href]="org.website" target="_blank" rel="noopener noreferrer">{{ org.website }} <svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg></a> } @else { Sitio web no registrado }</li>
                       </ul>
-                    </section>
-                  </div>
-
-                  <div class="col">
-                    <section class="card" aria-labelledby="act-title">
-                      <div class="head">
-                        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 15l3-4 3 2 5-6" /></svg></span>
-                        <div class="txt"><h2 id="act-title">Actividad y sector</h2><p>Clasifica tu huella de carbono y resume qué tan completo está el perfil.</p></div>
-                      </div>
-                      @if (org.types.length > 0) {
-                        <div class="types" data-testid="types">
-                          @for (t of org.types; track t.code) {
-                            <div class="type"><strong>{{ t.name }}</strong><small>{{ t.code }}</small>@if (typeDescription(t.code); as d) { <p>{{ d }}</p> }</div>
-                          }
-                        </div>
-                      } @else {
-                        <div class="empty" data-testid="types"><strong>Sin tipo asignado</strong>Un administrador de la plataforma debe asignarlo.</div>
-                      }
-                      <div class="profile" data-testid="profile-completeness">
-                        <div class="pline"><strong>Perfil de la empresa</strong><span data-testid="completeness">{{ completed() }} de {{ checklist().length }} datos completos</span></div>
-                        <div class="bar" role="progressbar" aria-label="Perfil completo" [attr.aria-valuenow]="percent()" aria-valuemin="0" aria-valuemax="100"><i [style.width.%]="percent()"></i></div>
-                        @if (pendingMine().length > 0) {
-                          <p class="pend" data-testid="pending-mine"><b>Puedes completar:</b> {{ pendingMine().join(', ') }}.</p>
-                          @if (canEdit()) { <button type="button" class="btn btn-secondary btn-sm" (click)="openEdit(org, 'contact')">Completar datos de contacto</button> }
-                        }
-                        @if (pendingPlatform().length > 0) { <p class="pend" data-testid="pending-platform"><b>Lo completa la plataforma:</b> {{ pendingPlatform().join(', ') }}.</p> }
-                        @if (pendingMine().length === 0 && pendingPlatform().length === 0) { <p class="pend">El perfil está completo.</p> }
-                      </div>
                     </section>
 
                     <section class="card" aria-labelledby="links-title">
@@ -394,6 +412,8 @@ export class CompanyProfileComponent {
     ];
   });
   protected readonly completed = computed(() => this.checklist().filter((c) => c.done).length);
+  /** Todos los datos del perfil están: se muestra una marca compacta en lugar de la barra de avance. */
+  protected readonly complete = computed(() => this.checklist().length > 0 && this.completed() === this.checklist().length);
   protected readonly percent = computed(() => (this.checklist().length ? Math.round((this.completed() / this.checklist().length) * 100) : 0));
   /** Datos que faltan y puede completar la propia empresa. */
   protected readonly pendingMine = computed(() => this.checklist().filter((c) => !c.done && c.editable).map((c) => c.label.toLowerCase()));
@@ -420,7 +440,7 @@ export class CompanyProfileComponent {
   }
 
   protected location(org: Organization): string | null {
-    return [org.address, org.city].filter(Boolean).join(', ') || null;
+    return companyAddressText(org.address, org.city);
   }
 
   protected typeDescription(code: string): string | null {

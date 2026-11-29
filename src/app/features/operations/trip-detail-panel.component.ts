@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ResourceStatus } from '../../core/org/scoped-resource';
-import { isAutoResolved, qualityNoteLines, vehicleDifferenceViews } from '../quality/duplicates.view';
+import { isAutoResolved, qualityNoteLines, vehicleDifferenceViews } from '../imports/duplicates.view';
 import { OperationTrip, TripDetail } from '../../domain/models/operations';
-import { NONE, Tone, distanceText, dayText, efficiencyDisplay, factorText, fuelText, kgText, momentText, quantityText, routeText, sharedTone, tripTone, tonsText, CONVERTED_FROM_KG, CONVERTED_FROM_KG_HINT } from './operations.view';
+import { NONE, Tone, stateLabelText, distanceText, dayText, efficiencyDisplay, factorText, fuelText, kgText, momentText, quantityText, routeText, sharedTone, tripTone, tonsText, CONVERTED_FROM_KG, CONVERTED_FROM_KG_HINT } from './operations.view';
 
 type DetailTab = 'info' | 'emissions' | 'history';
 
@@ -39,6 +39,8 @@ interface Row {
   readonly wide?: boolean;
   /** Detalle largo que no cabe en el panel: va como ayuda (`title`) y para lector de pantalla, no a la vista. */
   readonly tip?: string | null;
+  /** Viaje al que enlaza el valor (la corrección anterior o la siguiente). */
+  readonly openId?: string | null;
 }
 
 /**
@@ -109,6 +111,7 @@ interface Row {
       .skel i { display: block; height: 14px; margin: 14px 0; border-radius: 6px; background: linear-gradient(90deg, var(--c-s3) 25%, var(--c-s2) 50%, var(--c-s3) 75%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
       @keyframes shimmer { to { background-position: -200% 0; } }
       .err { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 12px; border-radius: 10px; background: var(--c-danger-bg); color: var(--c-danger); font-size: 0.88rem; }
+      .vlink { padding: 0; border: 0; background: none; font: inherit; font-weight: inherit; color: var(--c-accent); text-decoration: underline; cursor: pointer; text-align: left; }
       @media (prefers-reduced-motion: reduce) { .skel i { animation: none; } }
     `,
   ],
@@ -123,6 +126,7 @@ interface Row {
             <button type="button" class="item" role="menuitem" tabindex="-1" data-testid="duplicate-action" (click)="choose('duplicate')">Duplicar</button>
             <button type="button" class="item" role="menuitem" tabindex="-1" data-testid="return-action" (click)="choose('return')">Viaje de regreso</button>
             @if (d.source === 'MANUAL' && d.dedup.status !== 'VOIDED') {
+              <button type="button" class="item" role="menuitem" tabindex="-1" data-testid="edit-action" [attr.aria-disabled]="d.voidable ? null : 'true'" [attr.aria-describedby]="d.voidable ? null : 'void-why'" (click)="choose('edit')">Editar viaje</button>
               <button type="button" class="item" role="menuitem" tabindex="-1" data-testid="void-action" [attr.aria-disabled]="d.voidable ? null : 'true'" [attr.aria-describedby]="d.voidable ? null : 'void-why'" (click)="choose('void')">Anular viaje</button>
               @if (!d.voidable) { <p class="why" id="void-why" data-testid="void-why">{{ d.voidBlockedReason ?? 'Este viaje no se puede anular.' }}</p> }
             }
@@ -163,10 +167,10 @@ interface Row {
           @case ('ready') {
             @switch (tab()) {
               @case ('info') {
-                <div data-testid="detail-info">@for (g of infoGroups(); track g.title) { <section class="grp" [attr.aria-label]="g.title">@if (infoGroups().length > 1) { <h3>{{ g.title }}</h3> }<dl>@for (r of g.rows; track r.label) { <div class="it" [class.wide]="isWide(r)"><dt>{{ r.label }}</dt><dd [attr.title]="r.tip ?? null">{{ r.value }}@if (r.hint) { <small>{{ r.hint }}</small> }@if (r.tip) { <span class="sr-only"> {{ r.tip }}</span> }</dd></div> }</dl></section> }</div>
+                <div data-testid="detail-info">@for (g of infoGroups(); track g.title) { <section class="grp" [attr.aria-label]="g.title">@if (infoGroups().length > 1) { <h3>{{ g.title }}</h3> }<dl>@for (r of g.rows; track r.label) { <div class="it" [class.wide]="isWide(r)"><dt>{{ r.label }}</dt><dd [attr.title]="r.tip ?? null">{{ r.openId ? '' : r.value }}@if (r.hint) { <small>{{ r.hint }}</small> }@if (r.tip) { <span class="sr-only"> {{ r.tip }}</span> }@if (r.openId; as id) { <button type="button" class="vlink" data-testid="version-link" (click)="openTrip.emit(id)">{{ r.value }}</button> }</dd></div> }</dl></section> }</div>
                 @if (detail()?.shared; as s) { <p class="note"><span class="chip" [class]="'chip ' + sharedToneOf(s.state)" data-testid="detail-shared">{{ s.label }}</span></p> }
                 @if (refusal(); as r) { <p class="guide" role="note" data-testid="detail-refusal">{{ r }}</p> } @else if (detail()?.reasonLabel; as reason) { <p class="guide" role="note" data-testid="detail-reason">Motivo: {{ reason }}</p> }
-                @if (qualityLink(); as q) { <p class="note"><a [routerLink]="'/calidad'" [queryParams]="q.params" data-testid="detail-quality-link">{{ q.label }}</a></p> }
+                @if (qualityLink(); as q) { <p class="note"><a [routerLink]="q.path" [queryParams]="q.params" data-testid="detail-quality-link">{{ q.label }}</a></p> }
               }
               @case ('emissions') {
                 @if (detail()?.emissions) {
@@ -212,6 +216,9 @@ export class TripDetailPanelComponent {
   readonly duplicateRequested = output<void>();
   readonly returnRequested = output<void>();
   readonly voidRequested = output<void>();
+  readonly editRequested = output<void>();
+  /** Abrir la versión anterior o la siguiente de un viaje corregido. */
+  readonly openTrip = output<string>();
 
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('title');
   private readonly action = viewChild<ElementRef<HTMLElement>>('action');
@@ -222,13 +229,13 @@ export class TripDetailPanelComponent {
   protected readonly tabs = TABS;
   protected readonly tab = signal<DetailTab>('info');
   protected readonly moment = momentText;
-  /** Acceso contextual a «Calidad de datos» solo cuando hay algo por decidir allí: un posible duplicado retenido o una posible operación compartida. */
+  /** Acceso contextual solo cuando hay algo por decidir: un posible duplicado retenido (en «Cargar información») o una posible operación compartida (en «Mi empresa › Empresas vinculadas»). */
   protected readonly qualityLink = computed(() => {
     const d = this.detail();
 
-    if (d?.dedup.status === 'POSSIBLE_DUPLICATE') return { label: 'Revisar este viaje en Calidad de datos', params: {} };
+    if (d?.dedup.status === 'POSSIBLE_DUPLICATE') return { label: 'Revisar este viaje en Cargar información', path: '/cargas', params: { revisar: 'duplicados' } };
 
-    return d?.shared && d.shared.state !== 'CONFIRMED_MATCH' ? { label: 'Revisar esta operación compartida en Calidad de datos', params: { tab: 'compartidas' } } : null;
+    return d?.shared && d.shared.state !== 'CONFIRMED_MATCH' ? { label: 'Revisar esta operación compartida en Mi empresa', path: '/mi-empresa', params: { tab: 'links', sub: 'compartidas' } } : null;
   });
   /** Valores largos ocupan el ancho completo; los cortos se emparejan en dos columnas para que el panel quepa sin scroll. */
   protected readonly isWide = (r: Row): boolean => r.wide === true || r.value.length > 18;
@@ -238,9 +245,9 @@ export class TripDetailPanelComponent {
     const d = this.detail();
     const t = this.trip();
 
-    if (d) return { title: d.tripId ?? 'Viaje sin ID', stateLabel: d.stateLabel, tone: tripTone(d.status, d.dedup.status), origin: d.source === 'MANUAL' ? 'Registrado manualmente' : `Registrado en la carga: ${d.fileName} (fila ${d.rowNumber})`, date: dayText(d.tripDate) };
+    if (d) return { title: d.tripId ?? 'Viaje sin ID', stateLabel: stateLabelText(d.stateLabel, isAutoResolved(d.dedup.evidence)), tone: tripTone(d.status, d.dedup.status), origin: d.source === 'MANUAL' ? 'Registrado manualmente' : `Registrado en la carga: ${d.fileName} (fila ${d.rowNumber})`, date: dayText(d.tripDate) };
 
-    return t ? { title: t.tripId ?? 'Viaje sin ID', stateLabel: t.stateLabel, tone: tripTone(t.status, t.dedupStatus), origin: t.source === 'MANUAL' ? 'Registrado manualmente' : `Registrado en la carga: ${t.fileName} (fila ${t.rowNumber})`, date: dayText(t.tripDate) } : null;
+    return t ? { title: t.tripId ?? 'Viaje sin ID', stateLabel: stateLabelText(t.stateLabel, t.autoResolved), tone: tripTone(t.status, t.dedupStatus), origin: t.source === 'MANUAL' ? 'Registrado manualmente' : `Registrado en la carga: ${t.fileName} (fila ${t.rowNumber})`, date: dayText(t.tripDate) } : null;
   });
 
   /** «50,745 kg CO₂» (lo guardado al calcular); sin resultado, «—». */
@@ -271,6 +278,11 @@ export class TripDetailPanelComponent {
 
     // El archivo de origen ya está en la cabecera del panel («Registrado en la carga…»): no se repite aquí. De un viaje manual sí se dice quién lo registró.
     if (d.source === 'MANUAL') rows.push({ label: 'Origen de datos', value: `Registrado manualmente por ${d.registeredByName ?? 'una persona que ya no está'}`, hint: momentText(d.createdAt) });
+
+    // Un viaje corregido enlaza con su versión anterior y con la que lo reemplazó.
+    if (d.supersedes) rows.push({ label: 'Versión anterior', value: `Reemplaza a ${d.supersedes.tripId ?? 'otro viaje'}`, openId: d.supersedes.id });
+
+    if (d.supersededBy) rows.push({ label: 'Versión nueva', value: `Reemplazado por ${d.supersededBy.tripId ?? 'otro viaje'}`, openId: d.supersededBy.id });
 
     if (d.serviceId) rows.push({ label: 'ID de servicio', value: d.serviceId });
 
@@ -353,11 +365,11 @@ export class TripDetailPanelComponent {
     if (this.menuOpen()) setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('[role="menuitem"]')?.focus());
   }
 
-  protected choose(action: 'duplicate' | 'return' | 'void'): void {
-    if (action === 'void' && this.detail()?.voidable !== true) return;
+  protected choose(action: 'duplicate' | 'return' | 'void' | 'edit'): void {
+    if ((action === 'void' || action === 'edit') && this.detail()?.voidable !== true) return;
 
     this.menuOpen.set(false);
-    (action === 'duplicate' ? this.duplicateRequested : action === 'return' ? this.returnRequested : this.voidRequested).emit();
+    (action === 'duplicate' ? this.duplicateRequested : action === 'return' ? this.returnRequested : action === 'edit' ? this.editRequested : this.voidRequested).emit();
   }
 
   /** Flechas, Inicio y Fin recorren las acciones; Escape cierra solo el menú y devuelve el foco al botón; Tab lo cierra. */

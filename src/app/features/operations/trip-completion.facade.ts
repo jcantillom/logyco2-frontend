@@ -7,9 +7,9 @@ import { ToastService } from '../../core/notifications/toast.service';
 import { ContextResetRegistry } from '../../core/org/context-reset';
 import { OrganizationContext } from '../../core/org/organization-context';
 import { ScopedResource } from '../../core/org/scoped-resource';
-import { CompletionOutcome, CompletionState, TripDetail } from '../../domain/models/operations';
+import { CompletionOutcome, CompletionState, DISTANCE_SOURCE_FIELD, TripDetail } from '../../domain/models/operations';
 import { OperationsRepository } from '../../domain/repositories/operations.repositories';
-import { resultMessage } from './completion.view';
+import { DISTANCE_FIELD, resultMessage } from './completion.view';
 import { OperationsFacade } from './operations.facade';
 
 export type CompletionMode = 'idle' | 'form' | 'done';
@@ -52,8 +52,8 @@ export class TripCompletionFacade {
   readonly refusal = signal<{ readonly tripId: string; readonly message: string } | null>(null);
 
   readonly canComplete = computed(() => this.access.can('imports:create'));
-  /** Algo escrito que enviar (lo vacío no se envía; el servidor exige al menos un dato). */
-  readonly hasValues = computed(() => Object.values(this.values()).some((value) => value.trim() !== ''));
+  /** Algo escrito que enviar (lo vacío no se envía; el servidor exige al menos un dato). Elegir la procedencia sola no es un dato: solo viaja con la distancia. */
+  readonly hasValues = computed(() => Object.entries(this.values()).some(([name, value]) => name !== DISTANCE_SOURCE_FIELD && value.trim() !== ''));
   /** El siguiente viaje por completar de la página cargada, después del abierto. */
   readonly nextPending = computed(() => this.pendingAfter(this.tripId()));
 
@@ -152,7 +152,7 @@ export class TripCompletionFacade {
     this.notice.set(null);
     this.fieldErrors.set({});
 
-    this.repository.complete(organizationId, id, { expectedVersion: state.version, values: this.values() }).subscribe({
+    this.repository.complete(organizationId, id, { expectedVersion: state.version, values: this.withDistanceSource(state) }).subscribe({
       next: (outcome) => {
         this.saving.set(false);
         this.outcome.set(outcome);
@@ -171,13 +171,23 @@ export class TripCompletionFacade {
     });
   }
 
+  /** Con km escritos y un selector ofrecido por el servidor, la procedencia viaja siempre (la elegida o la primera, que es la predeterminada del servidor); sin km no viaja. */
+  private withDistanceSource(state: CompletionState): Readonly<Record<string, string>> {
+    const values = this.values();
+    const first = state.fields.find((field) => field.name === DISTANCE_FIELD)?.sourceOptions?.[0]?.value;
+
+    if (!values[DISTANCE_FIELD]?.trim() || values[DISTANCE_SOURCE_FIELD] || !first) return values;
+
+    return { ...values, [DISTANCE_SOURCE_FIELD]: first };
+  }
+
   private fail(failure: AppError, tripId: string): void {
     if (failure.code === 'TRIP_VERSION_CONFLICT' && failure.data) {
       const fresh = failure.data as CompletionState;
       const names = new Set(fresh.fields.map((field) => field.name));
 
       this.state.replace(fresh);
-      this.values.update((current) => Object.fromEntries(Object.entries(current).filter(([name]) => names.has(name))));
+      this.values.update((current) => Object.fromEntries(Object.entries(current).filter(([name]) => names.has(name === DISTANCE_SOURCE_FIELD ? DISTANCE_FIELD : name))));
       this.notice.set('Alguien más modificó este viaje. Revisa los datos actuales y vuelve a guardar.');
       this.announcement.set('Alguien más modificó este viaje. El formulario se actualizó.');
 
@@ -189,7 +199,8 @@ export class TripCompletionFacade {
     const byField = failure.details.filter((detail) => !!detail.message && (failure.code === 'INVALID_FIELD_VALUE' || failure.code === 'FIELD_NOT_EDITABLE'));
 
     if (byField.length > 0) {
-      this.fieldErrors.set(Object.fromEntries(byField.map((detail) => [detail.field, detail.message as string])));
+      // El selector de procedencia no tiene su propio mensaje: el del servidor se dice junto a los km.
+      this.fieldErrors.set(Object.fromEntries(byField.map((detail) => [detail.field === DISTANCE_SOURCE_FIELD ? DISTANCE_FIELD : detail.field, detail.message as string])));
       this.announcement.set('Hay datos no válidos. Revisa los campos marcados.');
 
       return;

@@ -6,8 +6,8 @@ import { RECONCILIATION_URL, REL_ID, activeLinkDto, reconciliationLinkDto } from
 import { SessionStore } from '../../core/auth/session.store';
 import { AppError } from '../../core/errors/app-error';
 import { toAppError } from '../../core/errors/http-error-mapper';
-import { OrganizationContext } from '../../core/org/organization-context';
 import { ReconciliationLinksFacade } from './reconciliation-links.facade';
+import { switchCompany } from '../../../testing/switch-company';
 
 describe('ReconciliationLinksFacade', () => {
   let http: HttpTestingController;
@@ -77,7 +77,7 @@ describe('ReconciliationLinksFacade', () => {
     facade.load();
     http.expectOne(`${RECONCILIATION_URL}/links`).flush({ data: [reconciliationLinkDto()] });
 
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
 
     expect(facade.links.data()).toBeNull();
   });

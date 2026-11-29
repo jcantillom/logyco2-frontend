@@ -1,3 +1,4 @@
+import { CompletionGroupDto, CompletionGroupsPageDto, MunicipalityApplyDto, MunicipalityPreviewDto, VehicleCompletionDto } from '../app/infrastructure/dto/operations.dto';
 import { BulkApplyDto, BulkPreviewDto, CappedCountDto, CompletionOutDto, CompletionPlateDto, CompletionPlatesPageDto, CompletionStateDto, ExportJobDto, OperationTripDto, OperationsPageDto, TabCountsDto, TripDetailDto } from '../app/infrastructure/dto/operations.dto';
 import { ORG_ENVIA } from './builders';
 
@@ -45,7 +46,7 @@ export const tabCountsDto = (overrides: Partial<TabCountsDto> = {}): TabCountsDt
   calculated: capped(234),
   pending: capped(12),
   issues: capped(8),
-  shared: capped(10000, true),
+  shared: capped(10),
   ...overrides,
 });
 
@@ -132,7 +133,7 @@ export const completionStateDto = (overrides: Partial<CompletionStateDto> = {}):
   version: 0,
   status: 'PENDING',
   reason: 'DISTANCE_WITHOUT_EFFICIENCY',
-  reason_label: 'Hay distancia, pero falta el rendimiento del vehículo',
+  reason_label: 'Hay distancia, pero falta el rendimiento del vehículo: declare el rendimiento del vehículo en su ficha o cárguelo con la ficha de rendimiento por vehículo (Excel)',
   completable: true,
   refusal: null,
   missing: ['efficiency.value', 'efficiency.unit'],
@@ -143,13 +144,23 @@ export const completionStateDto = (overrides: Partial<CompletionStateDto> = {}):
   ...overrides,
 });
 
+/** Un viaje del mismo municipio sin km: pide `distance_km` y el servidor ofrece las procedencias declarables (la primera es la predeterminada). */
+export const distanceCompletionStateDto = (overrides: Partial<CompletionStateDto> = {}): CompletionStateDto =>
+  completionStateDto({
+    reason: 'DISTANCE_REQUIRED_INTRAMUNICIPAL',
+    reason_label: 'Falta la distancia del viaje (mismo municipio)',
+    missing: ['distance_km'],
+    fields: [{ name: 'distance_km', label: 'Distancia', kind: 'number', group: 'distance', options: null, range: { min_exclusive: '0', max: '500' }, hint: null, source_options: [{ value: 'USER', label: 'Declarada' }, { value: 'ODOMETER', label: 'Odómetro' }] }],
+    ...overrides,
+  });
+
 /** Un viaje pendiente del detalle con su estado completable. */
 export const pendingTripDetailDto = (overrides: Partial<TripDetailDto> = {}): TripDetailDto =>
   tripDetailDto({
     status: 'PENDING',
     state_label: 'Por completar',
     reason: 'DISTANCE_WITHOUT_EFFICIENCY',
-    reason_label: 'Hay distancia, pero falta el rendimiento del vehículo',
+    reason_label: 'Hay distancia, pero falta el rendimiento del vehículo: declare el rendimiento del vehículo en su ficha o cárguelo con la ficha de rendimiento por vehículo (Excel)',
     emissions: null,
     energy: { method: null, method_label: null, consumption: { quantity: null, unit: null }, volume_normalized: { quantity: null, unit: null }, efficiency: { quantity: null, unit: null } },
     completable: true,
@@ -199,4 +210,67 @@ export const completionPlateDto = (n: number, overrides: Partial<CompletionPlate
 export const completionPlatesBody = (plates: readonly CompletionPlateDto[], meta: Partial<CompletionPlatesPageDto['meta']> = {}): CompletionPlatesPageDto => ({
   data: plates,
   meta: { next_cursor: null, limit: 6, total_plates: null, request_id: 'r-1', ...meta },
+});
+
+// ------------------------------------------------------------------ completar por grupo (los valores son de prueba, no de la plataforma)
+
+/** Un grupo de municipio: la distancia la declara la empresa, así que el grupo trae solo el rango del formulario. */
+export const municipalityGroupDto = (code: string, overrides: Partial<CompletionGroupDto> = {}): CompletionGroupDto => ({
+  key: `municipality:${code}`,
+  kind: 'MUNICIPALITY',
+  reason: 'DISTANCE_REQUIRED_INTRAMUNICIPAL',
+  reason_label: 'Falta la distancia del viaje (mismo municipio)',
+  label: `Municipio ${code}, Departamento`,
+  trips: 100,
+  plates: 10,
+  suggested_action: 'DECLARE_DISTANCE_BY_MUNICIPALITY',
+  form: { field: 'distance_km', unit: 'km', min_exclusive: '0', max: '500', vehicle_id: null, missing: [], fuel_type: null, configuration_code: null, basis_note: 'Promedio declarado por la empresa para este municipio; no es una medición.' },
+  ...overrides,
+});
+
+export const vehicleGroupDto = (plate: string, action: string, overrides: Partial<CompletionGroupDto> = {}): CompletionGroupDto => ({
+  key: `vehicle:${plate}`,
+  kind: 'VEHICLE',
+  reason: 'DISTANCE_WITHOUT_EFFICIENCY',
+  reason_label: 'Falta el rendimiento',
+  label: `${plate} · C2`,
+  trips: 40,
+  plates: 1,
+  suggested_action: action,
+  form: { field: null, unit: null, min_exclusive: null, max: null, vehicle_id: `veh-${plate}`, missing: ['fuel_type'], fuel_type: null, configuration_code: 'C2', basis_note: null },
+  ...overrides,
+});
+
+export const groupsBody = (data: readonly CompletionGroupDto[], meta: Partial<CompletionGroupsPageDto['meta']> = {}): CompletionGroupsPageDto => ({
+  data,
+  meta: { kind: 'municipality', page: 1, page_size: 8, total_pages: 3, totals: { municipality: { groups: 20, trips: 600 }, vehicle: { groups: 9, trips: 80 } }, ungrouped: { MISSING_DISTANCE_WITH_ROUTE: 12, DISTANCE_REQUIRED_INTRAMUNICIPAL: 3 }, ...meta },
+});
+
+export const municipalityPreviewDto = (overrides: Partial<MunicipalityPreviewDto> = {}): MunicipalityPreviewDto => ({
+  token: 'tok-1',
+  expires_at: '2026-11-28T12:00:00Z',
+  cap: 25000,
+  per_municipality: [{ municipality_code: '00001', label: 'Municipio 00001, Departamento', distance_km: '12.500000', affected: 100, would_calculate: 90, would_remain_pending: 10, held: 0, skipped_incompatible: 0 }],
+  totals: { affected: 100, would_calculate: 90, would_remain_pending: 10, held: 0, skipped_incompatible: 0, expected_kg_co2: '81250.0000' },
+  ...overrides,
+});
+
+export const municipalityApplyDto = (overrides: Partial<MunicipalityApplyDto> = {}): MunicipalityApplyDto => ({
+  applied: 100,
+  already_completed: 0,
+  now_calculated: 90,
+  still_pending: 10,
+  held: 0,
+  skipped_incompatible: 0,
+  per_municipality: [{ municipality_code: '00001', label: 'Municipio 00001, Departamento', applied: 100, now_calculated: 90, still_pending: 10, held: 0 }],
+  ...overrides,
+});
+
+export const vehicleCompletionDto = (overrides: Partial<VehicleCompletionDto> = {}): VehicleCompletionDto => ({
+  changed: true,
+  plate: 'ABC123',
+  reevaluated: 40,
+  still_pending: 5,
+  estimation: { mode: 'ASK', applied: 0, can_estimate: false },
+  ...overrides,
 });

@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { authGuard, guestGuard, permissionGuard, tokenGuard } from './core/guards/auth.guards';
 import { homeGuard, workspaceGuard } from './core/guards/landing.guards';
 import { platformGuard, platformMatch } from './core/guards/platform.guards';
@@ -52,7 +53,7 @@ export const routes: Routes = [
       },
       {
         path: 'mi-empresa',
-        data: { breadcrumb: 'Datos de mi empresa' },
+        data: { breadcrumb: 'Datos de mi empresa', fit: true },
         canActivate: [permissionGuard('organizations:read')],
         loadComponent: () => import('./features/organizations/company-profile.component').then((m) => m.CompanyProfileComponent),
       },
@@ -61,13 +62,13 @@ export const routes: Routes = [
       { path: 'organizaciones/:id', redirectTo: 'mi-empresa' },
       {
         path: 'usuarios',
-        data: { breadcrumb: 'Usuarios y accesos', wide: true },
+        data: { breadcrumb: 'Usuarios y accesos', wide: true, fit: true },
         canActivate: [permissionGuard('users:read', 'memberships:manage')],
         loadComponent: () => import('./features/users/users.component').then((m) => m.UsersComponent),
       },
       {
         path: 'vehiculos',
-        data: { breadcrumb: 'Mis vehículos', wide: true },
+        data: { breadcrumb: 'Mis vehículos', wide: true, fit: true },
         canActivate: [permissionGuard('vehicles:read')],
         loadComponent: () => import('./features/vehicles/vehicles.component').then((m) => m.VehiclesComponent),
       },
@@ -80,9 +81,21 @@ export const routes: Routes = [
       },
       {
         path: 'operaciones',
-        data: { breadcrumb: 'Operaciones logísticas', wide: true },
-        canActivate: [permissionGuard('indicators:read')],
-        loadComponent: () => import('./features/operations/operations.component').then((m) => m.OperationsComponent),
+        data: { breadcrumb: 'Viajes', wide: true },
+        children: [
+          {
+            path: '',
+            canActivate: [permissionGuard('indicators:read')],
+            loadComponent: () => import('./features/operations/operations.component').then((m) => m.OperationsComponent),
+          },
+          {
+            // «Registrar viaje»: formulario con vista previa en vivo; cabe en la pantalla sin scroll (`fit`).
+            path: 'registrar',
+            data: { breadcrumb: 'Registrar viaje', fit: true },
+            canActivate: [permissionGuard('imports:create')],
+            loadComponent: () => import('./features/operations/trip-logbook.component').then((m) => m.TripLogbookComponent),
+          },
+        ],
       },
       { path: 'operaciones/:id', pathMatch: 'full', redirectTo: 'operaciones' },
       {
@@ -102,11 +115,19 @@ export const routes: Routes = [
         loadComponent: () => import('./features/system/coming-soon.component').then((m) => m.ComingSoonComponent),
       },
       {
+        // «Calidad de datos» ya no es un módulo: la revisión de viajes retenidos vive en «Cargar información» y las operaciones compartidas en «Mi empresa › Empresas vinculadas».
+        // Los enlaces viejos (marcadores, avisos) aterrizan en el lugar nuevo; solo se conserva `import_file_id` (el id de la carga que se estaba revisando).
         path: 'calidad',
-        // Los posibles duplicados se resuelven con el mismo permiso que sube las cargas (los endpoints exigen `imports:create`).
-        data: { breadcrumb: 'Calidad de datos', wide: true },
-        canActivate: [permissionGuard('imports:create')],
-        loadComponent: () => import('./features/quality/quality.component').then((m) => m.QualityComponent),
+        pathMatch: 'full',
+        redirectTo: ({ queryParams }) => {
+          const router = inject(Router);
+
+          if (queryParams['tab'] === 'compartidas') return router.createUrlTree(['/mi-empresa'], { queryParams: { tab: 'links', sub: 'compartidas' } });
+
+          const importFileId = queryParams['import_file_id'];
+
+          return router.createUrlTree(['/cargas'], { queryParams: { revisar: 'duplicados', ...(typeof importFileId === 'string' && importFileId ? { import_file_id: importFileId } : {}) } });
+        },
       },
       {
         path: 'analisis',
@@ -140,48 +161,60 @@ export const routes: Routes = [
       {
         path: 'emisiones',
         data: {
-          breadcrumb: 'Emisiones',
-          title: 'Emisiones',
-          description: 'Mostrará las cifras, la intensidad y los factores de emisión, calculados con una metodología documentada.',
+          breadcrumb: 'Mis emisiones',
+          title: 'Mis emisiones',
+          description: 'Muestra las cifras, la intensidad y los factores de emisión, calculados con una metodología documentada.',
+          wide: true,
+          fit: true,
         },
         canActivate: [permissionGuard('indicators:read')],
-        loadComponent: () => import('./features/system/coming-soon.component').then((m) => m.ComingSoonComponent),
+        loadComponent: () => import('./features/my-emissions/my-emissions.component').then((m) => m.MyEmissionsComponent),
       },
       {
         path: 'reportes',
         data: {
           breadcrumb: 'Reportes',
-          title: 'Reportes y versiones',
-          description: 'Reunirá los reportes y sus versiones, y permitirá descargarlos.',
+          title: 'Reportes',
+          description: 'Emisiones por periodo: consulta y descarga tus resultados',
+          wide: true,
+          fit: true,
         },
         canActivate: [permissionGuard('reports:read')],
-        loadComponent: () => import('./features/system/coming-soon.component').then((m) => m.ComingSoonComponent),
+        loadComponent: () => import('./features/reports/reports.component').then((m) => m.ReportsComponent),
+      },
+      {
+        path: 'analitica',
+        data: {
+          breadcrumb: 'Analítica BI',
+          title: 'Analítica BI',
+          description: 'Tableros de Power BI de tu empresa',
+          wide: true,
+          fit: true,
+        },
+        canActivate: [permissionGuard('bi:read')],
+        loadComponent: () => import('./features/analytics-bi/analytics-bi.component').then((m) => m.AnalyticsBiComponent),
       },
       {
         path: 'reduccion',
-        data: {
-          breadcrumb: 'Planes de reducción',
-          title: 'Planes de reducción',
-          description: 'Permitirá consultar y crear planes de reducción de emisiones.',
-        },
-        canActivate: [permissionGuard('indicators:read')],
-        loadComponent: () => import('./features/system/coming-soon.component').then((m) => m.ComingSoonComponent),
+        data: { breadcrumb: 'Plan de reducción', wide: true, fit: true },
+        canActivate: [permissionGuard('reduction_plans:read')],
+        loadComponent: () => import('./features/reduction/reduction.component').then((m) => m.ReductionComponent),
       },
       {
         path: 'intelligence',
         data: { breadcrumb: 'LoGyCO₂ Intelligence' },
         canActivate: [permissionGuard('sector_reports:read')],
         children: [
-          { path: '', pathMatch: 'full', loadComponent: () => import('./features/intelligence/intelligence.component').then((m) => m.IntelligenceComponent) },
+          { path: '', pathMatch: 'full', data: { fit: true }, loadComponent: () => import('./features/intelligence/intelligence.component').then((m) => m.IntelligenceComponent) },
           // Detalle de cada sección dentro del espacio de la empresa: quien tiene `sector_reports:read` lo ve sin pasar por la consola de plataforma.
-          { path: 'energia', data: { section: 'energy', breadcrumb: 'Mercado energético' }, loadComponent: () => import('./features/intelligence/intelligence.component').then((m) => m.IntelligenceComponent) },
-          { path: 'costos', data: { section: 'costs', breadcrumb: 'Costos de transporte' }, loadComponent: () => import('./features/intelligence/intelligence.component').then((m) => m.IntelligenceComponent) },
+          { path: 'energia', data: { section: 'energy', breadcrumb: 'Mercado energético', fit: true }, loadComponent: () => import('./features/intelligence/intelligence.component').then((m) => m.IntelligenceComponent) },
+          { path: 'costos', data: { section: 'costs', breadcrumb: 'Costos de transporte', fit: true }, loadComponent: () => import('./features/intelligence/intelligence.component').then((m) => m.IntelligenceComponent) },
           { path: '**', redirectTo: '' },
         ],
       },
       {
         path: 'configuracion',
-        data: { breadcrumb: 'Configuración' },
+        data: { breadcrumb: 'Configuración', fit: true },
         loadComponent: () => import('./features/settings/settings.component').then((m) => m.SettingsComponent),
       },
       {

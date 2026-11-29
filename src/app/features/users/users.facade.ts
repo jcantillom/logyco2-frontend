@@ -38,6 +38,8 @@ export class UsersFacade {
   readonly userList = this.registry.track(new ScopedResource<Page<ManagedUser>>());
   readonly invitationList = this.registry.track(new ScopedResource<Page<Invitation>>());
   readonly counts = this.registry.track(new ScopedResource<UsersCounts>());
+  /** Personas con acceso (en cualquier estado) por rol, con el total real del servidor; alimenta el panel «Por rol» de la tabla. */
+  readonly roleCounts = this.registry.track(new ScopedResource<Readonly<Record<string, number>>>());
   /** Hasta 20 personas de la empresa, de las que el resumen sortea 3 para mostrar. */
   readonly preview = this.registry.track(new ScopedResource<Page<ManagedUser>>());
 
@@ -46,17 +48,26 @@ export class UsersFacade {
   }
   /** Búsqueda y filtros de la tabla; se aplican en el servidor. */
   readonly filter = signal<UserListFilter>({});
-  /** Registros por página de la tabla de usuarios (fijo). */
-  readonly usersPageSize = 6;
+  /** Registros por página de la tabla de usuarios: 6 por defecto; la pantalla lo ajusta al alto disponible (`setUsersPageSize`). */
+  readonly usersPageSize = signal(6);
 
   setFilter(filter: UserListFilter): void {
     this.filter.set(filter);
     this.loadUsers(1);
   }
 
+  /** Cambia cuántas filas caben en la pantalla; si cambió y ya se pidió la lista, vuelve a la primera página con el nuevo tamaño. */
+  setUsersPageSize(size: number): void {
+    if (size === this.usersPageSize()) return;
+
+    this.usersPageSize.set(size);
+
+    if (this.userList.status() !== 'idle') this.loadUsers(1);
+  }
+
   loadUsers(page = this.usersPage()): void {
     this.usersPage.set(page);
-    this.userList.load(this.users.list({ page, pageSize: this.usersPageSize }, this.filter()));
+    this.userList.load(this.users.list({ page, pageSize: this.usersPageSize() }, this.filter()));
   }
 
   loadCounts(): void {
@@ -70,6 +81,12 @@ export class UsersFacade {
         suspended: total('SUSPENDED'),
         pendingInvitations: this.invitationsRepo.list({ page: 1, pageSize: 1 }, { status: 'PENDING' }).pipe(map((page) => page.total)),
       }),
+    );
+  }
+
+  loadRoleCounts(roles: readonly string[]): void {
+    this.roleCounts.load(
+      forkJoin(Object.fromEntries(roles.map((role) => [role, this.users.list({ page: 1, pageSize: 1 }, { role }).pipe(map((page) => page.total))]))),
     );
   }
 

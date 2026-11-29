@@ -2,7 +2,7 @@
 
 Leyenda: [V] verificado en código; [?] no comprobado.
 
-Código: `src/app/features/intelligence/` (15 archivos, 2.217 l. medidas con `wc -l`), más el puerto, el adaptador, los DTO/mappers y los modelos que usa (sección 2). Contrato del backend: `../logyco2-backend/docs/modules/intelligence.md` (repo hermano; solo lectura desde aquí).
+Código: `src/app/features/intelligence/` (18 archivos medidos con `wc -l`; ver la tabla de la sección 3), más `shared/ui/tabs/tab-strip.component.ts`, más el puerto, el adaptador, los DTO/mappers y los modelos que usa (sección 2). Contrato del backend: `../logyco2-backend/docs/modules/intelligence.md` (repo hermano; solo lectura desde aquí).
 
 ## 1. Propósito, rutas y permisos
 
@@ -22,7 +22,7 @@ Indicadores públicos y compartidos entre empresas (el backend filtra, agrega y 
 | `/plataforma/intelligence`, `.../sectorial`, `.../sostenibilidad`, `.../**` | redirigen a `energia` | | |
 
 - En la consola, el menú «Herramientas complementarias» (`platform-nav.ts`) tiene «Referencias de combustibles» (`/plataforma/intelligence/energia`) e «Indicadores de costos» (`/plataforma/intelligence/costos`). No hay ítem para `fuentes`: se llega desde el botón «Administrar fuentes» (visible solo si `PlatformAccess.isSuperAdmin()`). [V]
-- En el espacio de empresa **no hay ítem de menú** para `/intelligence` (`shared/layouts/nav-items.ts` no lo contiene): se llega desde el enlace «Ver detalle →» de la tarjeta «Precios de combustibles» del Resumen de la empresa (`dashboard.component.ts`, ver [dashboard.md](dashboard.md)). [V]
+- En el espacio de empresa el menú tiene la categoría plegable «LoGyCO₂ Intelligence» (`shared/layouts/nav-items.ts`, visible con `sector_reports:read`) con «Vista general» (`/intelligence`, activa solo en la ruta exacta), «Referencias de combustibles» (`/intelligence/energia`) e «Indicadores de costos» (`/intelligence/costos`); además se llega desde el enlace «Ver detalle →» de la tarjeta «Precios de combustibles» del Resumen (ver [dashboard.md](dashboard.md)). No incluye la administración de fuentes: `POST /intelligence/sources/{code}/refresh` exige administrador de la plataforma en el backend (`require_platform_admin`; `catalogs:manage` solo lo tiene `SUPER_ADMIN`). [V]
 - Los enlaces de la vista general («Ver todas las ciudades →» y «Ver detalle del ICTC →») apuntan a `/intelligence/energia` y `/intelligence/costos`, dentro del espacio de la empresa: así un usuario con `sector_reports:read` los abre sin pasar por la consola, que es solo de `SUPER_ADMIN`. Solo el enlace «Administrar fuentes» va a `/plataforma/intelligence/fuentes` y se muestra únicamente a un `SUPER_ADMIN`. [V]
 - La sección activa la define la ruta, no una pestaña: `IntelligenceComponent` lee `route.data['section']` (por defecto `overview`) y dibuja solo esa sección, dentro de `<section class="tab-panel" id="panel-<sección>">`; las otras no existen en el DOM. [V]
 
@@ -69,19 +69,21 @@ Componente -> IntelligenceFacade (ScopedResource, signals)
 
 | Archivo | Líneas | Rol |
 |---|---:|---|
-| `intelligence.component.ts` | 115 | `IntelligenceComponent` (`app-intelligence`): contenedor de la ruta. Encabezado por sección, aviso general de error, pie y la sección que indica `data.section`; abre el diálogo de fuentes. |
-| `intelligence-overview.component.ts` | 409 | `IntelligenceOverviewComponent` (`app-intelligence-overview`): Resumen (KPI, evolución de combustible e ICTC, precios por ciudad, grupos del ICTC y fuentes). |
-| `intelligence-energy.component.ts` | 231 | `IntelligenceEnergyComponent` (`app-intelligence-energy`): Mercado energético. |
-| `intelligence-costs.component.ts` | 170 | `IntelligenceCostsComponent` (`app-intelligence-costs`): Costos de transporte. |
+| `intelligence.component.ts` | 113 | `IntelligenceComponent` (`app-intelligence`): contenedor de la ruta. Encabezado por sección, aviso general de error, pie y la sección que indica `data.section`; abre el diálogo de fuentes. Cadena de cajas flexibles (`.intel` con `container: intel`): con `data.fit` (espacio de empresa) mide el alto de la zona de contenido; sin él (consola) mide al menos el alto de la ventana y crece. |
+| `intelligence-overview.component.ts` | 400 | `IntelligenceOverviewComponent` (`app-intelligence-overview`): Resumen (KPI; pestañas «Combustibles» e «ICTC» con su gráfico y su tabla; fuentes en una línea). |
+| `intelligence-chart-panel.component.ts` | 103 | `IntelligenceChartPanelComponent` (`app-intelligence-chart-panel`): gráfico de evolución con la alternativa «Ver como tabla» (5 filas por página, la más reciente primero). |
+| `intelligence-cities-dialog.component.ts` | 158 | `IntelligenceCitiesDialogComponent`: diálogo «Todas las ciudades» (o «todos los departamentos» del GNCV) con filtro, orden y 8 filas fijas por página; exporta `sortCities`, `CityPriceRow`, `GncvPriceRow`. |
+| `intelligence-energy.component.ts` | 264 | `IntelligenceEnergyComponent` (`app-intelligence-energy`): Mercado energético. |
+| `intelligence-costs.component.ts` | 168 | `IntelligenceCostsComponent` (`app-intelligence-costs`): Costos de transporte. |
 | `intelligence-sources-dialog.component.ts` | 64 | `IntelligenceSourcesDialogComponent` (`app-intelligence-sources-dialog`): diálogo «Fuentes y actualización» (`open()`). |
 | `intelligence-charts.ts` | 57 | `energyChart` y `costChart`: series, etiquetas, notas y marca de los gráficos que comparten el Resumen y las secciones. |
 | `intelligence.format.ts` | 33 | `formatMoney`, `formatNumber`, `formatPct`, `formatMonth`, `shortDate`, `shortMonth`, `axisMonth`, `axisDate`. |
-| `intelligence.styles.ts` | 35 | `PANEL_STYLES`: CSS de tarjetas, controles y estados vacíos que comparten las secciones. |
+| `intelligence.styles.ts` | 29 | `PANEL_STYLES`: CSS de tarjetas, controles y estados vacíos que comparten las secciones. |
 | `intelligence.facade.ts` | 162 | `IntelligenceFacade` (con `sharedError`), `ENERGY_INDICATORS`, `COST_INDICATORS`, `ENERGY_RANGES`, `COST_RANGES`, `monthsAgo`. |
 | `intelligence-admin.component.ts` | 155 | `IntelligenceAdminComponent` (`app-intelligence-admin`): estado de fuentes y actualización a demanda. |
 | `fuel-price-cards.component.ts` | 80 | `FuelPriceCardsComponent` (`app-fuel-price-cards`): tarjetas ACPM, gasolina y GNCV; las usan el Resumen de la empresa y el de la consola. |
 | `intelligence.labels.ts` | 37 | `ERROR_LABELS`, `errorLabel`, `statusOf`, `statusLabel`. |
-| `intelligence.component.spec.ts` | 499 | 39 `it`. |
+| `intelligence.component.spec.ts` | 685 | 48 `it` (incluye las mediciones de ajuste a la pantalla). |
 | `intelligence-routes.spec.ts` | 91 | 6 `it`. |
 | `intelligence-admin.component.spec.ts` | 79 | 5 `it`. |
 
@@ -97,6 +99,15 @@ Fuera de la carpeta: `http-intelligence.repository.ts` (40 l.), `http-intelligen
 - Pie: «Última actualización general» (máximo de `lastSuccessAt` de las fuentes).
 - Formato (`intelligence.format.ts`): `formatMoney` (`$ ` + `Intl.NumberFormat('es-CO')` sin decimales), `formatNumber` (2 decimales), `formatPct` (flecha y signo), `formatMonth`, `shortDate`, `shortMonth`, `axisMonth`, `axisDate`; `ago` (`relativeTime` de `platform-labels`) en el Resumen.
 - Gráficos: `TrendChartComponent` (`shared/ui/charts/trend-chart.component.ts`, 260 l.), con `kind="line"`, `area`, `fill`, `labelGap`, `labels`, `series` (`ChartSeries`, color `CHART_COLORS.green`), `fitRange`, `notes` (línea extra del tooltip: circular de origen y variación), `markLast` (valor actual sobre el último punto) y `ariaLabel`; incluye tabla equivalente `sr-only`.
+
+### 3.1.1 Sin scroll y accesibilidad (2026-11-28) [V]
+Cambios de la auditoría de diseño (`design-audit-2026-11-28.md`, urgencia 7). Las tres rutas de la empresa (`/intelligence`, `/energia`, `/costos`) llevan `data: { fit: true }`; la consola no (las mismas pantallas, con `min-height` de ventana).
+- **Layout**: `.split` es una rejilla de una fila `minmax(min-content, 1fr)`; el gráfico (`.chart-box`, `contain: size paint`) toma el alto sobrante entre 210 y 320 px (ya no se estira a ~800 px). Los puntos de quiebre usan consulta de contenedor (`@container intel`, 760/900 px), no el ancho de la ventana. No quedan áreas con `overflow: auto` en las tarjetas.
+- **Resumen**: los KPI se acortan («ACPM», «Gasolina», «ICTC», «GNCV»; el nombre completo va en el `title` del `h3`; las frases se parten en vez de recortarse con «…»). Debajo, `app-tab-strip` con dos pestañas: «Combustibles» (gráfico + las 5 ciudades con el ACPM más alto + «Ver todas las ciudades (N)», que abre el diálogo paginado de 8 filas con filtro sin tildes y orden por ACPM, gasolina o variación) y «Costos de transporte (ICTC)» (gráfico + grupos del ICTC). Si no hay ACPM ni gasolina por ciudad se muestran los 5 departamentos con GNCV más alto y «Ver todos los departamentos». Las fuentes pasan a una línea («N fuentes · M al día · K con error · última actualización …») con «Ver fuentes», que abre el diálogo de fuentes; la procedencia de cada KPI (fuente, vigencia, publicación, adquisición) sigue visible.
+- **Mercado energético**: el ranking de ciudades se pagina de a 5 (`data-testid="city-prev|city-next"`, rango «1–5 de N»); las tarjetas de lectura usan `--n` columnas (4 o 3) para que no quede una huérfana, y 2 en contenedores angostos.
+- **Costos de transporte**: los cinco grupos son un `tablist` (`app-tab-strip`, ARIA y teclado) que no recorta: se parte en líneas y, por debajo de 520 px de contenedor, se convierte en un `<select>` nativo.
+- **Alternativa en texto de los gráficos**: botón «Ver como tabla» (`aria-pressed`) que cambia el gráfico por una tabla con los mismos puntos; el gráfico conserva además su tabla `sr-only`.
+- **Medido** (`intelligence.component.spec.ts`, 26 ciudades, zona de 988 px de ancho): sin scroll a 800 px de alto (zona útil 706 px) y a 768 px (674 px) en las tres rutas; a 700 px (606 px) `/energia` necesita 630 px, `/costos` 649 px y el Resumen 693 px (no caben; pendiente de verificar en pantalla real).
 
 ### 3.2 `IntelligenceAdminComponent` [V]
 Sin inputs ni outputs; inyecta `IntelligenceFacade`, `ToastService`, `ActionFeedbackService`. Una tarjeta por fuente (nombre, publicador con enlace, frecuencia, estado «Actualizado»/«Con error»/«Sin datos»/«Pendiente», último éxito, último intento, licencia, error traducido y notas). Con `providerAvailable`: «Actualizar ahora» (`POST /intelligence/sources/{code}/refresh`); sin proveedor automático: texto explicativo y sin botón. «Actualizar todas las automáticas» encadena (`concat`) un POST por fuente con proveedor. Resultado: `ActionFeedbackService` («Actualización completa: N nuevos, N revisados, N sin cambios») o `toast.warning` si alguna devolvió `FAILED` (se conservan los últimos datos válidos), o `toast.error` ante un error HTTP. Mientras actualiza deshabilita todos los botones (`busy`). Enlace «Volver a LoGyCO₂ Intelligence».
@@ -124,7 +135,6 @@ Las tarjetas de combustibles de la consola se prueban en `platform-dashboard.com
 
 | ID | Severidad | Hallazgo | Ubicación |
 |---|---|---|---|
-| H-I1 | Media [V] | `/intelligence` no tiene ítem de menú en el espacio de empresa; solo se llega por el enlace «Ver detalle →» del Resumen. | `shared/layouts/nav-items.ts`, `features/dashboard/dashboard.component.ts` |
 | H-I2 | Media [V] | En «Mercado energético» y «Costos de transporte» los gráficos y la lectura no pasan por `app-resource-state`: mientras carga, o si falla solo ese recurso, se ve «Sin información disponible» (sin skeleton, error ni «Reintentar»); solo ≥2 errores con el mismo código muestran el aviso general. | `intelligence-energy.component.ts`, `intelligence-costs.component.ts` |
 | H-I3 | Media [?] | `IntelligenceFacade` se registra en `ContextResetRegistry` (se vacía al cambiar de empresa) aunque los datos son públicos y no dependen de la empresa; `IntelligenceComponent` carga solo en el constructor (sin `reloadOnContextChange`), de modo que, al cambiar de empresa desde el shell estando en `/intelligence`, los recursos vuelven a `idle` sin recargarse. El efecto visible (skeletons) se deduce del código, no se probó en pantalla. | `intelligence.facade.ts`, `core/org/organization-context.ts`, `intelligence.component.ts` |
 | H-I4 | Baja [V] | «Actualizar todas» llama `facade.refresh` por fuente y cada una termina en `loadAll()` (8 GET): N recargas completas. Además, abrir la administración llama `loadAll()` aunque solo usa `sources`. Con `concat`, un error HTTP en una fuente aborta las siguientes. | `intelligence.facade.ts`, `intelligence-admin.component.ts` |

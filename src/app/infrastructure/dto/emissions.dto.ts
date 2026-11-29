@@ -9,10 +9,10 @@ export interface CodeGuideDto { letters: { symbol: string; meaning: string }[]; 
 export interface FreightVehicleDto {
   code: string; designation: string; name: string; short_name?: string | null;
   family: 'RIGID' | 'TRACTOR' | 'TRAILER' | 'BALANCED_TRAILER';
-  truck_axles: number; trailer_axles: number; truck_axle_groups?: number[] | null; trailer_axle_groups?: number[] | null;
-  layouts?: AxleLayoutDto[] | null; trailer_kind: 'S' | 'R' | 'B' | null; total_axles: number;
+  truck_axles: number | null; trailer_axles: number; truck_axle_groups?: number[] | null; trailer_axle_groups?: number[] | null;
+  layouts?: AxleLayoutDto[] | null; trailer_kind: 'S' | 'R' | 'B' | null; total_axles: number | null;
   description: string; gross_weight_kg: number | null; tolerance_kg: number | null; pbv_variants: PbvVariantDto[];
-  max_length_m: number | null; citation: string | null; verified: boolean; notes: string | null; featured?: boolean;
+  max_length_m: number | null; citation: string | null; verified: boolean; notes: string | null; featured?: boolean; regulatory?: boolean;
 }
 
 export interface VehicleCatalogDto {

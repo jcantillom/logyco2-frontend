@@ -27,8 +27,10 @@ import { PaginationComponent } from '../../shared/ui/pagination.component';
 import { ResourceStateComponent } from '../../shared/ui/resource-state.component';
 import { LinksFacade } from './links.facade';
 import { ReconciliationConsentComponent } from './reconciliation-consent.component';
+import { SharedOperationsComponent } from './shared-operations.component';
+import { SharedOperationsFacade } from './shared-operations.facade';
 
-type Sub = 'linked' | 'requests' | 'external';
+type Sub = 'linked' | 'requests' | 'external' | 'shared';
 type Mode = 'registered' | 'external';
 
 export const TYPE_LABELS: Readonly<Record<string, string>> = {
@@ -68,7 +70,7 @@ export function roleText(type: string, role: OurRole): string {
 /** Pestaña «Empresas vinculadas»: vínculos con empresas registradas (con aceptación de la otra) y contrapartes externas. */
 @Component({
   selector: 'app-company-links',
-  imports: [CloseOnBackdropDirective, DatePipe, NgTemplateOutlet, ReactiveFormsModule, PaginationComponent, ReconciliationConsentComponent, ResourceStateComponent],
+  imports: [CloseOnBackdropDirective, DatePipe, NgTemplateOutlet, ReactiveFormsModule, PaginationComponent, ReconciliationConsentComponent, ResourceStateComponent, SharedOperationsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     `
@@ -82,7 +84,7 @@ export function roleText(type: string, role: OurRole): string {
       .subtabs { display: flex; gap: 6px; border-bottom: 1px solid var(--c-bd); margin-bottom: 14px; flex-wrap: wrap; }
       .sub { all: unset; box-sizing: border-box; cursor: pointer; padding: 9px 12px; font-weight: 600; font-size: 0.9rem; color: var(--c-text2); border-bottom: 3px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 8px; align-items: center; }
       .sub[aria-selected='true'] { color: var(--c-accent); border-bottom-color: var(--c-primary); } .sub:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; border-radius: 6px; }
-      .sub i { font-style: normal; background: var(--c-bad-soft); color: var(--c-danger); border-radius: 999px; padding: 0 7px; font-size: 0.74rem; font-weight: 800; }
+      .sub i { font-style: normal; background: var(--c-bad-soft); color: var(--c-danger); border-radius: 999px; padding: 0 7px; font-size: 0.75rem; font-weight: 800; }
       .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
       .bar .input { max-width: 300px; min-height: 40px; }
       .seg { display: inline-flex; border: 1px solid var(--c-bd); border-radius: 10px; overflow: hidden; }
@@ -91,7 +93,7 @@ export function roleText(type: string, role: OurRole): string {
       .tw { overflow-x: auto; }
       .tbl { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
       .tbl th {
-        text-align: left; padding: 12px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--c-text2);
+        text-align: left; padding: 12px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--c-text2);
         background: linear-gradient(180deg, color-mix(in srgb, var(--c-primary) 9%, var(--c-s2)), color-mix(in srgb, var(--c-primary) 4%, var(--c-s2)));
         border-top: 1px solid var(--c-bd); border-bottom: 2px solid color-mix(in srgb, var(--c-primary) 35%, var(--c-bd));
       }
@@ -141,7 +143,7 @@ export function roleText(type: string, role: OurRole): string {
       .dr-card { background: var(--c-sf); border: 1px solid var(--c-bd); border-radius: 14px; padding: 14px 16px; }
       .dr-card h3 { margin: 0 0 10px; font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c-accent); font-weight: 800; }
       .facts2 { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 9px 16px; margin: 0; font-size: 0.88rem; } .facts2 dt { color: var(--c-mu); font-weight: 600; } .facts2 dd { margin: 0; overflow-wrap: anywhere; color: var(--c-head); }
-      .quote { margin: 0; padding: 10px 12px; border-left: 3px solid var(--c-primary); background: var(--c-s2); border-radius: 0 10px 10px 0; color: var(--c-text2); font-size: 0.88rem; } .quote small { display: block; color: var(--c-mu); font-weight: 600; margin-bottom: 2px; }
+      .quote { margin: 0; padding: 10px 12px; border: 1px solid var(--c-bd); background: var(--c-s2); border-radius: 10px; color: var(--c-text2); font-size: 0.88rem; } .quote small { display: block; color: var(--c-mu); font-weight: 600; margin-bottom: 2px; }
       .timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
       .timeline li { position: relative; padding: 0 0 14px 28px; } .timeline li:last-child { padding-bottom: 0; }
       .timeline li::before { content: ''; position: absolute; left: 8px; top: 20px; bottom: 0; width: 2px; background: var(--c-bd); } .timeline li:last-child::before { display: none; }
@@ -178,6 +180,9 @@ export function roleText(type: string, role: OurRole): string {
         <button type="button" class="sub" role="tab" data-testid="sub-linked" [attr.aria-selected]="sub() === 'linked'" (click)="go('linked')">Vinculadas</button>
         <button type="button" class="sub" role="tab" data-testid="sub-requests" [attr.aria-selected]="sub() === 'requests'" (click)="go('requests')">Solicitudes @if ((facade.summary.data()?.pendingReceived ?? 0) > 0) { <i>{{ facade.summary.data()?.pendingReceived }}</i> }</button>
         <button type="button" class="sub" role="tab" data-testid="sub-external" [attr.aria-selected]="sub() === 'external'" (click)="go('external')">Contrapartes externas</button>
+        @if (sharedVisible()) {
+          <button type="button" class="sub" role="tab" data-testid="sub-shared" [attr.aria-selected]="sub() === 'shared'" (click)="go('shared')">Operaciones compartidas @if (sharedTotal() > 0) { <i data-testid="shared-count">{{ sharedTotal() }}</i> }</button>
+        }
       </div>
 
       @switch (sub()) {
@@ -193,6 +198,9 @@ export function roleText(type: string, role: OurRole): string {
             </div>
           </div>
           <ng-container [ngTemplateOutlet]="linksTable" />
+        }
+        @case ('shared') {
+          <app-shared-operations />
         }
         @case ('external') {
           <div class="bar">
@@ -438,6 +446,12 @@ export class CompanyLinksComponent {
   ];
   protected readonly canManage = computed(() => this.access.can('relationships:manage'));
   protected readonly sub = signal<Sub>('linked');
+  private readonly sharedFacade = inject(SharedOperationsFacade);
+  /** Decidir operaciones compartidas pide el mismo permiso que los endpoints (`imports:create`). */
+  private readonly canDecideShared = computed(() => this.access.can('imports:create'));
+  protected readonly sharedTotal = computed(() => this.sharedFacade.list.data()?.total ?? 0);
+  /** La pestaña solo existe si hay posibles viajes compartidos por revisar (o si ya se está en ella, para no desaparecer al filtrar). */
+  protected readonly sharedVisible = computed(() => this.canDecideShared() && (this.sharedTotal() > 0 || this.sub() === 'shared'));
   protected readonly busy = signal(false);
   protected readonly note = signal('');
   protected readonly mode = signal<Mode | null>(null);
@@ -464,8 +478,14 @@ export class CompanyLinksComponent {
 
     if (wanted === 'solicitudes') this.sub.set('requests');
     else if (wanted === 'externas') this.sub.set('external');
+    else if (wanted === 'compartidas' && this.canDecideShared()) this.sub.set('shared');
+
+    // Una visita nueva empieza sin pares marcados de una visita anterior.
+    this.sharedFacade.clearSelection();
 
     reloadOnContextChange(() => {
+      if (this.canDecideShared()) this.sharedFacade.load();
+
       this.facade.loadSummary();
       this.load(view === 'sent' || view === 'history' ? view : this.sub() === 'requests' ? 'received' : undefined);
     });
@@ -480,6 +500,9 @@ export class CompanyLinksComponent {
   }
 
   private load(view?: 'received' | 'sent' | 'history'): void {
+    // Las operaciones compartidas tienen su propia lista y fachada: no hay nada de vínculos que pedir.
+    if (this.sub() === 'shared') return;
+
     if (this.sub() === 'external') {
       this.facade.loadExternal({ search: '', page: 1 });
 

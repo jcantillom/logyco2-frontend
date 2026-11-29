@@ -33,6 +33,8 @@ export interface OperationTripDto {
   readonly reason: string | null;
   readonly reason_label: string | null;
   readonly dedup_status: string;
+  readonly dedup_rule?: string | null;
+  readonly auto_resolved?: boolean;
   readonly import_file_id: string;
   readonly file_name: string;
   readonly row_number: number;
@@ -77,6 +79,8 @@ export interface TripDetailDto {
     readonly calculated_at: string | null;
     readonly source?: 'FILE' | 'MANUAL';
     readonly registered_by_name?: string | null;
+    readonly supersedes?: { readonly id: string; readonly trip_id: string | null } | null;
+    readonly superseded_by?: { readonly id: string; readonly trip_id: string | null } | null;
   };
   readonly trip_date: string | null;
   readonly cargo_ton: string | null;
@@ -155,6 +159,7 @@ export interface TripDetailDto {
   readonly completable?: boolean;
   readonly voidable?: boolean;
   readonly void_blocked_reason?: string | null;
+  readonly quality?: TripQualityDto | null;
   readonly missing_fields?: readonly string[];
   readonly correction_version?: number;
   readonly corrected?: { readonly at: string; readonly by_name: string | null } | null;
@@ -194,6 +199,8 @@ export interface CompletionFieldDto {
   readonly options: readonly { readonly value: string; readonly label: string }[] | null;
   readonly range: { readonly min_exclusive: string; readonly max: string } | null;
   readonly hint: string | null;
+  /** Solo en `distance_km`; `null` o ausente en los demás datos. */
+  readonly source_options?: readonly { readonly value: string; readonly label: string }[] | null;
 }
 
 export interface CompletionStateDto {
@@ -214,6 +221,8 @@ export interface CompletionBodyDto {
   readonly consumption?: { readonly quantity?: string; readonly unit?: string };
   readonly efficiency?: { readonly value?: string; readonly unit?: string };
   readonly distance_km?: string;
+  /** `USER` u `ODOMETER`; solo se envía junto con `distance_km` (sin él, el servidor responde 422). */
+  readonly distance_source?: string;
 }
 
 export interface CompletionOutDto {
@@ -288,4 +297,107 @@ export interface BulkApplyDto {
   readonly still_pending: number;
   readonly held: number;
   readonly skipped_incompatible: number;
+}
+
+// ------------------------------------------------------------------ completar por grupo
+
+export interface CompletionGroupDto {
+  readonly key: string;
+  readonly kind: string;
+  readonly reason: string;
+  readonly reason_label?: string | null;
+  readonly label: string;
+  readonly trips: number;
+  readonly plates: number;
+  readonly suggested_action?: string | null;
+  readonly form?: {
+    readonly field?: string | null;
+    readonly unit?: string | null;
+    readonly min_exclusive?: string | null;
+    readonly max?: string | null;
+    readonly vehicle_id?: string | null;
+    readonly missing?: readonly string[] | null;
+    readonly fuel_type?: string | null;
+    readonly configuration_code?: string | null;
+    readonly basis_note?: string | null;
+  } | null;
+}
+
+export interface CompletionGroupsPageDto {
+  readonly data: readonly CompletionGroupDto[];
+  readonly meta: {
+    readonly kind: string;
+    readonly page: number;
+    readonly page_size: number;
+    readonly total_pages: number;
+    readonly totals?: Readonly<Record<string, { readonly groups: number; readonly trips: number }>>;
+    readonly ungrouped?: Readonly<Record<string, number>> | null;
+  };
+}
+
+export interface MunicipalityDistanceBodyDto {
+  readonly municipalities: readonly { readonly municipality_code: string; readonly distance_km: string }[];
+  readonly import_file_id?: string;
+}
+
+export interface MunicipalityPreviewDto {
+  readonly token: string;
+  readonly expires_at: string;
+  readonly cap: number;
+  readonly per_municipality: readonly {
+    readonly municipality_code: string;
+    readonly label: string;
+    readonly distance_km: string | null;
+    readonly affected: number;
+    readonly would_calculate: number;
+    readonly would_remain_pending: number;
+    readonly held: number;
+    readonly skipped_incompatible: number;
+  }[];
+  readonly totals: {
+    readonly affected: number;
+    readonly would_calculate: number;
+    readonly would_remain_pending: number;
+    readonly held: number;
+    readonly skipped_incompatible: number;
+    readonly expected_kg_co2: string;
+  };
+}
+
+export interface MunicipalityApplyDto {
+  readonly applied: number;
+  readonly already_completed: number;
+  readonly now_calculated: number;
+  readonly still_pending: number;
+  readonly held: number;
+  readonly skipped_incompatible: number;
+  readonly per_municipality?: readonly {
+    readonly municipality_code: string;
+    readonly label: string;
+    readonly applied: number;
+    readonly now_calculated: number;
+    readonly still_pending: number;
+    readonly held: number;
+  }[];
+}
+
+export interface VehicleCompletionBodyDto {
+  readonly vehicle_id: string;
+  readonly fuel_type?: string;
+  readonly configuration_code?: string;
+  readonly confirm_structural: boolean;
+}
+
+export interface VehicleCompletionDto {
+  readonly changed: boolean;
+  readonly plate: string | null;
+  readonly reevaluated: number;
+  readonly still_pending: number;
+  readonly estimation?: { readonly mode: string | null; readonly applied?: number; readonly can_estimate?: boolean } | null;
+}
+
+export interface TripQualityDto {
+  readonly code: 'HIGH' | 'MEDIUM' | 'REFERENCE' | 'INCOMPLETE';
+  readonly level: string;
+  readonly reasons: readonly string[];
 }

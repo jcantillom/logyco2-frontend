@@ -11,7 +11,7 @@ const CALENDAR = 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4';
 const PENDING = 'Se define al subir tu primer archivo';
 /** Cuántos periodos se listan (los más recientes); el panel nunca tiene scroll interno. */
 export const MAX_VISIBLE_PERIODS = 8;
-const ALL_LABEL = 'Todos los periodos';
+const ALL_LABEL = 'Todo el historial';
 /** Hasta cuántos caracteres puede tener el rango para mostrar además el tipo en el control. */
 const SHORT_RANGE = 22;
 /** Ancho mínimo del panel (px), para decidir de qué lado anclarlo. */
@@ -27,7 +27,7 @@ interface Option {
 }
 
 /**
- * Franja «Periodo» como selector de los periodos cargados (combobox/listbox accesible, sin librerías): «Todos los periodos» y los 8 más
+ * Franja «Periodo» como selector de los periodos cargados (combobox/listbox accesible, sin librerías): «Todo el historial» y los 8 más
  * recientes con su rango, su tipo y cuántas cargas y viajes traen. Sin periodos es una franja informativa («—»). Presentacional: la
  * selección y la lista viven en `ImportsOverviewFacade`.
  */
@@ -145,7 +145,7 @@ export class PeriodSelectorComponent {
   /** El panel se ancla al borde izquierdo si, anclado a la derecha, se saldría de la pantalla. */
   protected readonly alignLeft = signal(false);
 
-  /** «Todos los periodos» (de la fecha menor a la mayor de la lista) y los periodos más recientes. */
+  /** «Todo el historial» (de la fecha menor a la mayor de la lista) y los periodos más recientes. */
   protected readonly options = computed<readonly Option[]>(() => {
     const list = this.periods();
 
@@ -183,11 +183,11 @@ export class PeriodSelectorComponent {
     return { id: 'period-option-current', selection, title: range, range, kind: selection === 'ALL' ? null : periodKind(selection.from, selection.to), detail: null };
   });
 
-  /** Texto del control: «Abr 2026 a Jun 2026» o «Todos los periodos (Ene 2026 a Jun 2026)» (también va en el `title`). */
+  /** Texto del control: «Abr 2026 a Jun 2026» o «Todo el historial · Ene 2026 a Jun 2026» (también va en el `title`). */
   protected readonly summary = computed(() => {
     const c = this.current();
 
-    return c.selection === 'ALL' && c.range ? `${c.title} (${c.range})` : c.title;
+    return c.selection === 'ALL' && c.range ? `${c.title} · ${c.range}` : c.title;
   });
   /** El tipo (Trimestral…) se ve bajo la etiqueta solo si cabe en una línea sin crecer el control; si no, queda en el panel. */
   protected readonly showKind = computed(() => (this.summary().length <= SHORT_RANGE ? this.current().kind : null));

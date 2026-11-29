@@ -1,14 +1,14 @@
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { buildUser, membership, ORG_COORDINADORA, ORG_ENVIA } from '../../../testing/builders';
-import { OPERATIONS_URL, completionOutDto, completionStateDto, completionUrl, operationTripDto, pendingTripDetailDto, tripDetailDto } from '../../../testing/operations';
+import { OPERATIONS_URL, completionOutDto, completionStateDto, completionUrl, distanceCompletionStateDto, operationTripDto, pendingTripDetailDto, tripDetailDto } from '../../../testing/operations';
 import { provideTestApp, signInAs } from '../../../testing/providers';
 import { SessionStore } from '../../core/auth/session.store';
 import { ToastService } from '../../core/notifications/toast.service';
-import { OrganizationContext } from '../../core/org/organization-context';
 import { toOperationTrip, toTripDetail } from '../../infrastructure/mappers/operations.mappers';
 import { OperationsFacade } from './operations.facade';
 import { TripCompletionFacade } from './trip-completion.facade';
+import { switchCompany } from '../../../testing/switch-company';
 
 describe('TripCompletionFacade', () => {
   let http: HttpTestingController;
@@ -136,6 +136,39 @@ describe('TripCompletionFacade', () => {
 
     expect(facade.outcome()?.result.countedNote).toContain('no suma');
     expect(facade.outcome()?.result.counted).toBeFalse();
+  });
+
+  it('la procedencia sola no cuenta como dato; con km viaja la elegida (o la predeterminada del servidor) y un error de la procedencia se dice junto a los km', () => {
+    withRows();
+    facade.start('trip-1');
+    state().flush({ data: distanceCompletionStateDto(), meta: {} });
+
+    facade.setValue('distance_source', 'ODOMETER');
+    expect(facade.hasValues()).toBeFalse();
+    facade.save();
+    http.expectNone((r) => r.method === 'PATCH');
+
+    facade.setValue('distance_km', '12');
+    expect(facade.hasValues()).toBeTrue();
+    facade.save();
+    const request = save();
+
+    expect(request.request.body).toEqual({ expected_version: 0, distance_km: '12', distance_source: 'ODOMETER' });
+    request.flush({ error: { code: 'INVALID_FIELD_VALUE', message: 'x', details: [{ field: 'distance_source', message: 'Procedencia no válida', type: 'value_error' }] } }, { status: 422, statusText: 'Unprocessable' });
+    expect(facade.fieldErrors()).toEqual({ distance_km: 'Procedencia no válida' });
+    expect(facade.values()['distance_source']).toBe('ODOMETER');
+  });
+
+  it('un conflicto de versión conserva la procedencia elegida mientras siga la distancia', () => {
+    withRows();
+    facade.start('trip-1');
+    state().flush({ data: distanceCompletionStateDto(), meta: {} });
+    facade.setValue('distance_source', 'ODOMETER');
+    facade.setValue('distance_km', '12');
+    facade.save();
+    save().flush({ error: { code: 'TRIP_VERSION_CONFLICT', message: 'x', details: [{ field: 'version', message: '3', type: 'current_version' }] }, data: distanceCompletionStateDto({ version: 3 }) }, { status: 409, statusText: 'Conflict' });
+
+    expect(facade.values()).toEqual({ distance_source: 'ODOMETER', distance_km: '12' });
   });
 
   it('TRIP_VERSION_CONFLICT refresca el formulario con el estado vigente que trae el error, conserva lo escrito de los datos que siguen y recarga el detalle', () => {
@@ -277,7 +310,7 @@ describe('TripCompletionFacade', () => {
   it('cambiar de empresa descarta el formulario y lo escrito', () => {
     opened();
     facade.setValue('efficiency.value', '8');
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
 
     expect(facade.mode()).toBe('idle');
     expect(facade.values()).toEqual({});

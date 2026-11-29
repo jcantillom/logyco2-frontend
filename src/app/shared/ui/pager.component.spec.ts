@@ -17,12 +17,13 @@ describe('pageWindow', () => {
 
 @Component({
   imports: [PagerComponent],
-  template: `<app-pager [page]="page()" [pageSize]="size()" [total]="total()" (pageChange)="page.set($event)" (sizeChange)="size.set($event)" />`,
+  template: `<app-pager [page]="page()" [pageSize]="size()" [total]="total()" [showSizes]="showSizes()" (pageChange)="page.set($event)" (sizeChange)="size.set($event)" />`,
 })
 class HostComponent {
   readonly page = signal(1);
   readonly size = signal(25);
   readonly total = signal(137);
+  readonly showSizes = signal(true);
 }
 
 describe('PagerComponent', () => {
@@ -83,5 +84,18 @@ describe('PagerComponent', () => {
     host().total.set(0);
     fixture.detectChanges();
     expect(el().querySelector('[data-testid=pager]')).toBeNull();
+  });
+
+  it('con `showSizes` en falso (el tamaño lo decide la pantalla) no ofrece «Filas por página» y conserva el rango y la navegación', () => {
+    expect(el().querySelector('[data-testid="page-size"]')).not.toBeNull();
+
+    host().showSizes.set(false);
+    fixture.detectChanges();
+
+    expect(el().querySelector('[data-testid="page-size"]')).toBeNull();
+    expect(el().querySelector('.info')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–25 de 137');
+    expect(el().querySelector('.pager')!.classList).toContain('fixed');
+    click('[data-testid="page-next"]');
+    expect(host().page()).toBe(2);
   });
 });

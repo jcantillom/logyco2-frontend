@@ -35,13 +35,32 @@ describe('IntelligenceComponent (LoGyCO₂ Intelligence)', () => {
   const q = (selector: string): HTMLElement => el().querySelector<HTMLElement>(selector)!;
   const requests = (path: string): TestRequest[] => http.match((r) => r.url === `${API}${path}`).filter((r) => !r.cancelled);
 
-  function create(user = buildSuperAdmin(), section?: string): void {
-    TestBed.configureTestingModule({ imports: [IntelligenceComponent], providers: [...provideTestApp(), { provide: ActivatedRoute, useValue: { data: of(section ? { section } : {}) } }] });
+  function create(user = buildSuperAdmin(), section?: string, fit = false): void {
+    TestBed.configureTestingModule({ imports: [IntelligenceComponent], providers: [...provideTestApp(), { provide: ActivatedRoute, useValue: { data: of({ ...(section ? { section } : {}), ...(fit ? { fit: true } : {}) }) } }] });
     http = TestBed.inject(HttpTestingController);
     signInAs(user, TestBed.inject(SessionStore));
     fixture = TestBed.createComponent(IntelligenceComponent);
     fixture.detectChanges();
   }
+
+  /** Aloja la pantalla en la zona de contenido de una ventana de 800 px (las tablas muestran tantas filas como caben, así que se miden en un alto conocido). */
+  let shortFrame: HTMLElement | undefined;
+  async function inShortFrame(): Promise<void> {
+    if (!shortFrame) {
+      shortFrame = document.createElement('div');
+      shortFrame.style.cssText = 'position: fixed; left: 0; top: 0; width: 988px; height: 706px; overflow: hidden; display: flex; flex-direction: column;';
+      document.body.appendChild(shortFrame);
+      shortFrame.appendChild(el());
+    }
+    for (let i = 0; i < 3; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      fixture.detectChanges();
+    }
+  }
+  afterEach(() => {
+    shortFrame?.remove();
+    shortFrame = undefined;
+  });
 
   function answer(options: { featured?: unknown[]; energy?: number[]; costs?: number[]; sourceError?: string | null; cities?: unknown[]; gasolineCities?: unknown[]; gncvCities?: unknown[]; gncv?: number[]; groups?: unknown[] } = {}): void {
     const { featured = [emptyCard('FUEL_ACPM_PRICE', 'Precio del ACPM'), emptyCard('FUEL_GASOLINE_PRICE', 'Precio de la gasolina corriente'), ictcCard], energy = [], costs = [160, 161, 163.81] } = options;
@@ -194,7 +213,7 @@ describe('IntelligenceComponent (LoGyCO₂ Intelligence)', () => {
 
     TestBed.resetTestingModule();
     create(buildSuperAdmin(), 'costs'); answer();
-    Array.from(el().querySelectorAll<HTMLButtonElement>('[data-testid="costs"] .seg button')).find((b) => b.textContent!.includes('Combustibles'))!.click();
+    Array.from(el().querySelectorAll<HTMLButtonElement>('[data-testid="costs"] [role="tab"]')).find((b) => b.textContent!.includes('Combustibles'))!.click();
     expect(requests('/indicators/ICTC_FUEL/history').length).toBe(1);
   });
 
@@ -251,6 +270,8 @@ describe('IntelligenceComponent (LoGyCO₂ Intelligence)', () => {
     answer();
 
     expect(el().querySelector('[data-testid="shared-error"]')).toBeNull();
+    q('[data-testid="tab-ictc"]').click();
+    fixture.detectChanges();
     expect(q('[data-testid="costs-overview"] .alert-danger')).not.toBeNull();
     expect(q('[data-indicator="ICTC_TOTAL"] [data-testid="value"]').textContent).toContain('163,81');
   });
@@ -280,13 +301,17 @@ describe('IntelligenceComponent (LoGyCO₂ Intelligence)', () => {
     expect(visible()).toEqual({ shown: ['overview'], title: 'LoGyCO2 Intelligence' });
     expect(visible('energy')).toEqual({ shown: ['energy'], title: 'Mercado energético' });
     expect(visible('costs')).toEqual({ shown: ['costs'], title: 'Costos de transporte' });
-    expect(el().querySelector('.ig-tabs, [role="tablist"]')).toBeNull();
+    expect(el().querySelector('.ig-tabs')).toBeNull();
   });
 
   it('los accesos del resumen enlazan a las rutas de energía y de costos', () => {
     create(); answer();
 
-    const hrefs = Array.from(el().querySelectorAll<HTMLAnchorElement>('a.link')).map((a) => a.getAttribute('href'));
+    const links = (): (string | null)[] => Array.from(el().querySelectorAll<HTMLAnchorElement>('a.link')).map((a) => a.getAttribute('href'));
+    const hrefs = [...links()];
+    el().querySelector<HTMLButtonElement>('[data-testid="tab-ictc"]')!.click();
+    fixture.detectChanges();
+    hrefs.push(...links());
     // La vista general vive en el espacio de la empresa: sus enlaces de detalle no pueden salir a la consola de plataforma (solo SUPER_ADMIN).
     expect(hrefs).toContain('/intelligence/energia');
     expect(hrefs).toContain('/intelligence/costos');
@@ -327,7 +352,7 @@ describe('IntelligenceComponent (LoGyCO₂ Intelligence)', () => {
 
   it('la frase de lectura nombra el grupo de costos elegido y no habla de «los costos» en general', () => {
     create(buildSuperAdmin(), 'costs'); answer({ costs: [160, 170, 150, 163.81] });
-    Array.from(el().querySelectorAll<HTMLButtonElement>('[data-testid="costs"] .seg button')).find((b) => b.textContent!.includes('Combustibles'))!.click();
+    Array.from(el().querySelectorAll<HTMLButtonElement>('[data-testid="costs"] [role="tab"]')).find((b) => b.textContent!.includes('Combustibles'))!.click();
 
     fixture.detectChanges();
 
@@ -369,6 +394,8 @@ describe('IntelligenceComponent (LoGyCO₂ Intelligence)', () => {
       { code: 'ICTC_FUEL', name: 'Combustibles', value: 150, monthly_pct: -0.42, annual_pct: 2 },
     ] });
 
+    el().querySelector<HTMLButtonElement>('[data-testid="tab-ictc"]')!.click();
+    fixture.detectChanges();
     const rows = Array.from(el().querySelectorAll('[data-testid="groups"] li')).map((r) => r.textContent!.replace(/\s+/g, ' ').trim());
     expect(rows).toEqual(['Total nacional↑ +0,56%', 'Combustibles↓ -0,42%']);
   });
@@ -379,7 +406,8 @@ describe('IntelligenceComponent (LoGyCO₂ Intelligence)', () => {
 
     expect(q('[data-indicator="FUEL_ACPM_PRICE"] [data-testid="value"]').textContent).toBe('$ 11.427');
     expect(q('[data-indicator="ICTC_TOTAL"] [data-testid="value"]').textContent).toBe('163,81');
-    expect(q('[data-indicator="FUEL_ACPM_PRICE"] h3').textContent).toContain('ACPM (referencia)');
+    expect(q('[data-indicator="FUEL_ACPM_PRICE"] h3').textContent!.trim()).toBe('ACPM');
+    expect(q('[data-indicator="FUEL_ACPM_PRICE"] h3').getAttribute('title')).toContain('Diésel (ACPM)');
   });
 
   it('si el combustible por defecto no tiene datos y otro sí, abre con el que tiene datos (no con un gráfico vacío)', () => {
@@ -395,10 +423,8 @@ describe('IntelligenceComponent (LoGyCO₂ Intelligence)', () => {
   it('si ningún combustible tiene datos, la tarjeta se compacta y el ICTC aprovecha el espacio', () => {
     create(); answer({ gncv: [] });
 
-    expect(q('.duo').classList.contains('lean')).toBeTrue();
     expect(q('[data-testid="energy-overview"] [data-testid="energy-empty"]').textContent).toContain('Sin información disponible');
     expect(el().querySelector('[data-testid="energy-overview"] app-trend-chart')).toBeNull();
-    expect(el().querySelector('[data-testid="costs-overview"] app-trend-chart')).not.toBeNull();
   });
 
   it('sin precios de ACPM ni gasolina por ciudad, la tarjeta muestra el GNCV por departamento (lo que sí hay)', () => {
@@ -461,39 +487,257 @@ describe('IntelligenceComponent (LoGyCO₂ Intelligence)', () => {
     expect(row).toBe('Bogotá$ 11.616$ 16.331↓ -0,2%');
   });
 
-  it('la tabla por ciudad se ordena por ACPM, gasolina y variación, y se filtra por ciudad sin distinguir tildes', () => {
-    create();
-    answer({
-      cities: [
-        { area_code: '11001', area_name: 'Bogotá', value: 11616, monthly_pct: null, previous_pct: -0.2 },
-        { area_code: '05001', area_name: 'Medellín', value: 11641, monthly_pct: null, previous_pct: 0.5 },
-        { area_code: '76001', area_name: 'Cali', value: 11763, monthly_pct: null, previous_pct: 0.1 },
-      ],
-      gasolineCities: [
-        { area_code: '11001', area_name: 'Bogotá', value: 16331, monthly_pct: null, previous_pct: 0 },
-        { area_code: '05001', area_name: 'Medellín', value: 16251, monthly_pct: null, previous_pct: 0 },
-        { area_code: '76001', area_name: 'Cali', value: 16339, monthly_pct: null, previous_pct: 0 },
-      ],
+  describe('«Ver todas las ciudades»: las cinco primeras y el resto paginado, sin scroll interno', () => {
+    const names7 = ['Bogotá', 'Medellín', 'Cali', 'Barranquilla', 'Cartagena', 'Bucaramanga', 'Pereira'];
+    const cities7 = names7.map((name, i) => ({ area_code: String(11001 + i), area_name: name, value: 11600 + i * 10, monthly_pct: null, previous_pct: (i % 3) - 1 }));
+    const gasoline7 = names7.map((name, i) => ({ area_code: String(11001 + i), area_name: name, value: 16300 - i * 7, monthly_pct: null, previous_pct: 0 }));
+
+    it('el resumen muestra las ciudades de ACPM más alto que caben (cinco como mínimo) y ofrece «Ver todas las ciudades» con el total', async () => {
+      const names30 = Array.from({ length: 30 }, (_, i) => `Ciudad ${String(i + 1).padStart(2, '0')}`);
+
+      create(undefined, undefined, true);
+      answer({ cities: names30.map((name, i) => ({ area_code: String(20000 + i), area_name: name, value: 11000 + i * 10, monthly_pct: null, previous_pct: 0 })), gasolineCities: names30.map((name, i) => ({ area_code: String(20000 + i), area_name: name, value: 16000 - i, monthly_pct: null, previous_pct: 0 })) });
+      await inShortFrame();
+
+      const names = Array.from(el().querySelectorAll('[data-testid="top-cities"] tbody tr td:first-child')).map((td) => td.textContent!.trim());
+      expect(names.length).toBeGreaterThanOrEqual(5);
+      expect(names.length).toBeLessThan(30);
+      expect(names).toEqual(names30.slice(-names.length).reverse());
+      expect(q('[data-testid="all-cities"]').textContent).toContain('Ver todas las ciudades (30)');
+      expect(q('[data-testid="city-table"] p').textContent).toContain(`Las ${names.length} ciudades con el ACPM más alto`);
+      expect(q('[data-testid="city-table"] h3').textContent).toContain('Precio de combustibles por ciudad');
     });
-    const names = () => Array.from(el().querySelectorAll('[data-testid="city-table"] tbody tr td:first-child')).map((td) => td.textContent!.trim());
-    const click = (text: string) => {
-      Array.from(el().querySelectorAll<HTMLButtonElement>('.sortbtn')).find((b) => b.textContent!.includes(text))!.click();
+
+    it('con cinco ciudades o menos no hay botón «Ver todas»', () => {
+      create(); answer({ cities: cities7.slice(0, 5), gasolineCities: gasoline7.slice(0, 5) });
+
+      expect(el().querySelector('[data-testid="all-cities"]')).toBeNull();
+    });
+
+    it('el diálogo pagina de a 8 filas fijas, se ordena por ACPM, gasolina y variación y se filtra sin distinguir tildes', async () => {
+      const many = Array.from({ length: 11 }, (_, i) => ({ area_code: String(i + 1), area_name: `Ciudad ${String(i + 1).padStart(2, '0')}`, value: 11000 + i, monthly_pct: null, previous_pct: i === 3 ? 0.9 : 0 }));
+      create(undefined, undefined, true); answer({ cities: many, gasolineCities: many.map((c, i) => ({ ...c, value: 16000 - i })) });
+      await inShortFrame();
+      q('[data-testid="all-cities"]').click();
       fixture.detectChanges();
-    };
+      const rows = (): string[] => Array.from(el().querySelectorAll('[data-testid="cities-table"] tbody tr th')).map((th) => th.textContent!.trim());
+      const sort = (text: string): void => {
+        Array.from(el().querySelectorAll<HTMLButtonElement>('[data-testid="cities-dialog"] .sortbtn')).find((b) => b.textContent!.includes(text))!.click();
+        fixture.detectChanges();
+      };
 
-    expect(names()).toEqual(['Bogotá', 'Cali', 'Medellín']);
-    click('ACPM'); expect(names()).toEqual(['Cali', 'Medellín', 'Bogotá']);
-    click('Gasolina'); expect(names()).toEqual(['Cali', 'Bogotá', 'Medellín']);
-    click('Var. ACPM'); expect(names()).toEqual(['Medellín', 'Cali', 'Bogotá']);
+      expect((q('[data-testid="cities-dialog"]') as HTMLDialogElement).open).toBeTrue();
+      expect(rows().length).toBe(8);
+      expect(q('[data-testid="cities-range"]').textContent).toContain('1–8 de 11');
+      q('[data-testid="cities-next"]').click();
+      fixture.detectChanges();
+      expect(rows()).toEqual(['Ciudad 09', 'Ciudad 10', 'Ciudad 11']);
+      expect(q('[data-testid="cities-range"]').textContent).toContain('9–11 de 11');
+      expect((q('[data-testid="cities-next"]') as HTMLButtonElement).disabled).toBeTrue();
 
-    const input = q('[data-testid="city-filter"]') as HTMLInputElement;
-    input.value = 'medellin'; input.dispatchEvent(new Event('input')); fixture.detectChanges();
-    expect(names()).toEqual(['Medellín']);
+      sort('ACPM'); expect(rows()[0]).toBe('Ciudad 11'); // vuelve a la primera página al reordenar
+      sort('Gasolina'); expect(rows()[0]).toBe('Ciudad 01');
+      sort('Var. ACPM'); expect(rows()[0]).toBe('Ciudad 04');
+
+      const input = q('[data-testid="city-filter"]') as HTMLInputElement;
+      input.value = 'ciudad 07'; input.dispatchEvent(new Event('input')); fixture.detectChanges();
+      expect(rows()).toEqual(['Ciudad 07']);
+      expect(el().querySelector('[data-testid="cities-next"]')).toBeNull(); // una sola página: sin paginador
+    });
+
+    it('la lista del diálogo y las del resumen no tienen áreas con desplazamiento propio', () => {
+      create(); answer({ cities: cities7, gasolineCities: gasoline7 });
+
+      for (const node of Array.from(el().querySelectorAll<HTMLElement>('app-intelligence-overview .card, app-intelligence-overview .card *'))) expect(getComputedStyle(node).overflowY).withContext(node.className).not.toBe('auto');
+    });
+  });
+
+  it('las fuentes se resumen en una línea (cantidad, al día, última actualización) con «Ver fuentes» que abre el detalle', () => {
+    create(); answer({ sourceError: 'ICTC_UNREACHABLE' });
+
+    expect(el().querySelectorAll('[data-testid="sources-brief"] li').length).toBe(0);
+    const line = q('[data-testid="sources-brief"]').textContent!.replace(/\s+/g, ' ');
+    expect(line).toContain('2 fuentes · 0 al día · 1 con error');
+    expect(line).toContain('última actualización');
+    q('[data-testid="open-sources"]').click();
+    expect((q('[data-testid="sources"]').closest('dialog') as HTMLDialogElement).open).toBeTrue();
   });
 
   it('el GNCV aclara que es un promedio simple y no un precio nacional oficial', () => {
     create(); answer({ featured: [emptyCard('FUEL_ACPM_PRICE', 'a'), emptyCard('FUEL_GASOLINE_PRICE', 'g'), ictcCard, { ...emptyCard('FUEL_GNCV_PRICE', 'GNCV'), status: 'AVAILABLE', value: 3777, area_code: 'CO', area_name: 'Colombia', reference_period: '2026-11-01', acquired_at: new Date().toISOString(), kind: 'OFFICIAL', variation: { monthly_pct: 0.1, annual_pct: 2, year_to_date_pct: 1 } }] });
 
-    expect(q('[data-indicator="FUEL_GNCV_PRICE"] .mean').textContent).toContain('no es un precio nacional oficial único');
+    expect(q('[data-indicator="FUEL_GNCV_PRICE"] .mean').textContent).toContain('no es un precio nacional único');
+    expect(q('[data-indicator="FUEL_GNCV_PRICE"] .mean').getAttribute('title')).toContain('no es un precio nacional oficial único');
+  });
+
+  describe('accesibilidad y textos sin recortes', () => {
+    it('cada gráfico ofrece su alternativa en tabla (la más reciente primero, de a 5 filas como mínimo) y se vuelve al gráfico', async () => {
+      const series = Array.from({ length: 30 }, (_, i) => 150 + i);
+
+      create(buildSuperAdmin(), 'costs', true); answer({ costs: series });
+      await inShortFrame();
+
+      expect(el().querySelector('[data-testid="chart-table"]')).toBeNull();
+      const toggle = q('[data-testid="costs"] [data-testid="chart-toggle"]');
+      expect(toggle.getAttribute('aria-pressed')).toBe('false');
+      toggle.click();
+      await inShortFrame();
+
+      expect(toggle.getAttribute('aria-pressed')).toBe('true');
+      expect(toggle.textContent).toContain('Ver gráfico');
+      expect(el().querySelector('[data-testid="costs"] app-trend-chart')).toBeNull();
+      const rows = (): string[] => Array.from(el().querySelectorAll('[data-testid="chart-table"] tbody tr')).map((r) => r.textContent!.replace(/\s+/g, ' ').trim());
+      const perPage = rows().length;
+
+      expect(perPage).toBeGreaterThanOrEqual(5);
+      expect(rows()[0]).toContain('179');
+      expect(el().querySelector('[data-testid="chart-table"] caption')!.textContent).toContain('más reciente al más antiguo');
+      expect(q('[data-testid="chart-table"] [role="status"]').textContent).toContain(`1–${perPage} de 30`);
+      q('[data-testid="chart-table-next"]').click();
+      fixture.detectChanges();
+      expect(rows().length).toBe(Math.min(perPage, 30 - perPage));
+      expect(rows()[0]).toContain(String(179 - perPage));
+
+      toggle.click();
+      fixture.detectChanges();
+      expect(el().querySelector('[data-testid="costs"] app-trend-chart')).not.toBeNull();
+    });
+
+    it('los títulos de los KPI son cortos (ACPM, Gasolina, ICTC, GNCV) y ni títulos ni frases se cortan con puntos suspensivos', () => {
+      const kpi = (code: string, unit: string) => ({ ...acpmCard, code, name: code, unit });
+      create(); answer({ featured: [acpmCard, kpi('FUEL_GASOLINE_PRICE', 'COP/galón'), ictcCard, kpi('FUEL_GNCV_PRICE', 'COP/m³')] });
+
+      expect(Array.from(el().querySelectorAll('.ig-kpi h3')).map((h) => h.textContent!.trim())).toEqual(['ACPM', 'Gasolina', 'ICTC', 'GNCV']);
+      for (const node of Array.from(el().querySelectorAll<HTMLElement>('.ig-kpi *, .panel-head *'))) {
+        const style = getComputedStyle(node);
+        expect(style.textOverflow).withContext(node.className || node.tagName).not.toBe('ellipsis');
+      }
+    });
+
+    it('la vista general se divide en pestañas con semántica ARIA y teclado: las flechas cambian entre combustibles e ICTC', () => {
+      create(); answer();
+      const tabs = (): HTMLButtonElement[] => Array.from(el().querySelectorAll<HTMLButtonElement>('app-intelligence-overview [role="tab"]'));
+
+      expect(el().querySelector('app-intelligence-overview [role="tablist"]')!.getAttribute('aria-label')).toBe('Evolución');
+      expect(tabs().map((t) => t.textContent)).toEqual(['Combustibles', 'Costos de transporte (ICTC)']);
+      expect(q('[role="tabpanel"]').getAttribute('aria-labelledby')).toBe('ov-tab-fuel');
+      tabs()[0].focus();
+      tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+
+      expect(tabs()[1].getAttribute('aria-selected')).toBe('true');
+      expect(q('[role="tabpanel"]').getAttribute('aria-labelledby')).toBe('ov-tab-ictc');
+      expect(el().querySelector('[data-testid="costs-overview"]')).not.toBeNull();
+      expect(el().querySelector('[data-testid="energy-overview"]')).toBeNull();
+    });
+
+    it('los grupos de costos se eligen con pestañas (tablist) en lugar de botones recortados', () => {
+      create(buildSuperAdmin(), 'costs'); answer();
+      const tabs = Array.from(el().querySelectorAll<HTMLButtonElement>('[data-testid="costs"] [role="tab"]'));
+
+      expect(el().querySelector('[data-testid="costs"] [role="tablist"]')!.getAttribute('aria-label')).toBe('Grupo de costos');
+      expect(tabs.map((t) => t.textContent)).toEqual(['Total nacional', 'Combustibles', 'Insumos', 'Costos fijos y peajes', 'Mantenimiento y repuestos']);
+      expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false', 'false']);
+    });
+  });
+
+  describe('cabe en la zona de contenido sin scroll de página (fit) en las tres rutas del espacio de empresa', () => {
+    /** Zona de contenido del shell a 1280×800: ancho tras el menú lateral y alto de la ventana menos barra superior (64) y márgenes (30). */
+    const WIDTH = 988;
+    const usable = (innerHeight: number): number => innerHeight - 94;
+    let frame: HTMLElement;
+
+    const cities = Array.from({ length: 26 }, (_, i) => ({ area_code: String(10000 + i), area_name: `Ciudad número ${i + 1}`, value: 11000 + i * 13, monthly_pct: null, previous_pct: i % 4 === 0 ? 0.4 : 0 }));
+    const groups = ['Total nacional', 'Combustibles', 'Insumos', 'Costos fijos y peajes', 'Mantenimiento y repuestos'].map((name, i) => ({ code: `G${i}`, name, value: 150 + i, monthly_pct: i - 2, annual_pct: i }));
+    const available = (code: string, unit: string) => ({ ...acpmCard, code, name: code, unit });
+    const fullData = {
+      featured: [acpmCard, available('FUEL_GASOLINE_PRICE', 'COP/galón'), ictcCard, { ...available('FUEL_GNCV_PRICE', 'COP/m³'), source_reference: null }],
+      energy: [11400, 11450, 11500, 11500, 11550, 11616, 11616, 11620, 11700, 11720, 11800, 11816],
+      costs: [150, 152, 155, 157, 160, 161, 163.81],
+      cities, gasolineCities: cities, gncvCities: cities, groups,
+    };
+
+    /** Aloja la pantalla en una caja del tamaño de la zona de contenido (flex en columna, como `main` del shell) y la deja asentar. */
+    async function settle(height: number): Promise<void> {
+      frame = document.createElement('div');
+      frame.style.cssText = `position: fixed; left: 0; top: 0; width: ${WIDTH}px; height: ${height}px; overflow: hidden; display: flex; flex-direction: column;`;
+      document.body.appendChild(frame);
+      frame.appendChild(el());
+      for (let i = 0; i < 3; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        fixture.detectChanges();
+      }
+    }
+    afterEach(() => frame?.remove());
+
+    const measure = (): { scroll: number; client: number; bottom: number } => {
+      const top = frame.getBoundingClientRect().top;
+      const bottom = Math.max(...Array.from(frame.querySelectorAll('.top, .ig-kpi, .split .card, .srcline, .foot-note, app-tab-strip')).map((n) => n.getBoundingClientRect().bottom - top));
+
+      return { scroll: frame.scrollHeight, client: frame.clientHeight, bottom: Math.round(bottom) };
+    };
+
+    for (const [route, section] of [['/intelligence', undefined], ['/intelligence/energia', 'energy'], ['/intelligence/costos', 'costs']] as const) {
+      for (const innerHeight of [800, 768]) {
+        it(`${route} en una ventana de ${innerHeight} px de alto: sin scroll de página ni áreas con desplazamiento propio`, async () => {
+          create(buildSuperAdmin(), section, true);
+          answer(fullData);
+          await settle(usable(innerHeight));
+          const { scroll, client, bottom } = measure();
+
+          // Medición visible en el reporte: scrollHeight <= clientHeight y el último elemento termina dentro de la zona.
+          console.info(`[fit ${route} ${innerHeight}px] scrollHeight ${scroll} <= alto útil ${client}; contenido llega a ${bottom}`);
+          expect(scroll).toBeLessThanOrEqual(client);
+          expect(bottom).toBeLessThanOrEqual(client);
+          expect(frame.querySelector('[data-testid="cost-groups"]')).toBeNull();
+          for (const node of Array.from(frame.querySelectorAll<HTMLElement>('.card, .card *'))) expect(getComputedStyle(node).overflowY).withContext(node.className).not.toMatch(/auto|scroll/);
+          for (const box of Array.from(frame.querySelectorAll<HTMLElement>('.chart-box'))) expect(box.getBoundingClientRect().height).withContext('alto mínimo legible del gráfico').toBeGreaterThanOrEqual(209);
+        });
+      }
+    }
+
+    for (const [route, section] of [['/intelligence', undefined], ['/intelligence/energia', 'energy'], ['/intelligence/costos', 'costs']] as const) {
+      it(`${route} en una ventana alta (1080 px): aprovecha el alto, sin vacío debajo ni scroll`, async () => {
+        create(buildSuperAdmin(), section, true);
+        answer(fullData);
+        await settle(usable(1080));
+        const { scroll, client, bottom } = measure();
+        const cards = Array.from(frame.querySelectorAll<HTMLElement>('.split .card'));
+        const frameTop = frame.getBoundingClientRect().top;
+        const cardsBottom = Math.max(...cards.map((c) => c.getBoundingClientRect().bottom - frameTop));
+        const foot = frame.querySelector<HTMLElement>('.foot-note, .srcline')!.getBoundingClientRect();
+
+        console.info(`[fit alto ${route} 1080px] scrollHeight ${scroll} <= ${client}; tarjetas llegan a ${Math.round(cardsBottom)}; pie en ${Math.round(foot.top - frameTop)}`);
+        expect(scroll).toBeLessThanOrEqual(client);
+        expect(bottom).toBeLessThanOrEqual(client);
+        // Las tarjetas llegan hasta el pie (solo el hueco entre bloques): no queda una banda vacía debajo del contenido.
+        expect(foot.top - frameTop - cardsBottom).toBeLessThanOrEqual(24);
+        // El gráfico crece con la ventana (ya no se corta a ≈320 px).
+        const charts = Array.from(frame.querySelectorAll<HTMLElement>('.chart-box'));
+
+        for (const box of charts) expect(box.getBoundingClientRect().height).withContext('alto del gráfico').toBeGreaterThan(330);
+        // Con el alto de sobra, «Costos de transporte» suma el desglose mensual por grupo (dato que la plataforma ya carga); a 800 px no aparece.
+        expect(frame.querySelector('[data-testid="cost-groups"]') !== null).withContext('desglose por grupo').toBe(section === 'costs');
+      });
+    }
+
+    it('las cuatro tarjetas de lectura de /intelligence/energia quedan en una sola fila (sin tarjeta huérfana)', async () => {
+      create(buildSuperAdmin(), 'energy', true);
+      answer({ ...fullData, cities: [{ area_code: 'CO', area_name: 'Colombia', value: 11816, monthly_pct: null, previous_pct: 0 }, ...cities] });
+      await settle(usable(800));
+      const tops = Array.from(frame.querySelectorAll<HTMLElement>('.e-tile')).map((t) => Math.round(t.getBoundingClientRect().top));
+
+      expect(tops.length).toBe(4);
+      expect(new Set(tops).size).toBe(1);
+    });
+
+    it('en la consola (sin «fit») la pantalla mide al menos el alto de la ventana y crece, sin recortar', async () => {
+      create(buildSuperAdmin(), 'costs', false);
+      answer(fullData);
+      await settle(2000);
+
+      expect(q('.intel').classList.contains('fit')).toBeFalse();
+      expect(frame.scrollHeight).toBeLessThanOrEqual(frame.clientHeight);
+    });
   });
 });

@@ -66,7 +66,7 @@ export function totalsView(counts: ImportCounts | null): TotalsView {
 
     if (withData === 0) return { value: null, unit, note: missing, extra: null };
 
-    return { value, unit, note: `en ${trips(withData)} con ${noun}`, extra };
+    return { value, unit, note: `en ${trips(withData)} ${withData === 1 ? 'calculado' : 'calculados'} con ${noun}`, extra };
   };
 
   const km = formatKg(counts?.distanceKm ?? 0);

@@ -4,8 +4,8 @@ import { ORG_COORDINADORA, ORG_ENVIA, buildUser, membership } from '../../../tes
 import { EXPORTS_URL, exportJobDto, exportsBody, runningExportDto } from '../../../testing/operations';
 import { provideTestApp, signInAs } from '../../../testing/providers';
 import { SessionStore } from '../../core/auth/session.store';
-import { OrganizationContext } from '../../core/org/organization-context';
 import { EXPORTS_MAX_BACKOFF_MS, EXPORTS_POLL_MS, OperationExportsFacade } from './operation-exports.facade';
+import { switchCompany } from '../../../testing/switch-company';
 
 describe('OperationExportsFacade', () => {
   let http: HttpTestingController;
@@ -133,7 +133,7 @@ describe('OperationExportsFacade', () => {
   it('cambiar de empresa descarta lo mostrado y cancela la consulta en curso', () => {
     facade.load();
     list().flush(exportsBody(runningExportDto(50000)));
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
 
     expect(facade.jobs()).toEqual([]);
     expect(facade.status()).toBe('idle');

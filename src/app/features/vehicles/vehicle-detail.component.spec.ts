@@ -78,13 +78,20 @@ describe('VehicleDetailComponent: detalle de un vehículo', () => {
     open();
 
     expect(fact('Configuración')).toBe('C2');
-    expect(fact('Tipo')).toBe('Camión');
+    expect(fact('Tipo')).toBe('Camión rígido de dos ejes (uno delantero y uno trasero)'); // con la configuración conocida se muestra el nombre del catálogo
     expect(fact('Combustible')).toBe('Diésel');
     expect(fact('Modelo')).toBe('2018');
     expect(fact('Capacidad')).toBe('8 t');
     expect(fact('Origen del registro')).toBe('Registro manual');
     expect(fact('Fecha de registro')).toMatch(/^2 mar 2026$/i);
     expect(text('dl.facts')).not.toMatch(/aparición/i);
+  });
+
+  it('el tipo en MAYÚSCULAS de un archivo se muestra en minúsculas con tildes y no altera el dato', () => {
+    open(vehicleDetailDto({ configuration_code: 'ZZ9', configuration_recognized: false, vehicle_type: 'TRACTOCAMION DE DOS EJES CON SEMIRREMOLQUE DE DOS EJES' }));
+
+    expect(fact('Tipo')).toBe('Tractocamión de dos ejes con semirremolque de dos ejes');
+    expect(text('[data-testid="config-unrecognized"]')).toBe('Sin configuración reconocida: complétala en la ficha.');
   });
 
   it('el historial lista evento, actor, fecha y cambios de campo antes → después', () => {

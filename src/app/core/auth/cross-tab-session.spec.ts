@@ -1,7 +1,15 @@
 import { TestBed } from '@angular/core/testing';
-import { CrossTabSession, SessionSignal } from './cross-tab-session';
+import { CrossTabSession, SESSION_CHANNEL_NAME, SessionSignal } from './cross-tab-session';
 
 describe('CrossTabSession', () => {
+  // Canal propio por prueba: el BroadcastChannel es global al navegador y las demás suites publican en el predeterminado.
+  let channel: string;
+
+  beforeEach(() => {
+    channel = `logyco2.session.test.${Math.random().toString(36).slice(2)}`;
+    TestBed.configureTestingModule({ providers: [{ provide: SESSION_CHANNEL_NAME, useValue: channel }] });
+  });
+
   afterEach(() => localStorage.clear());
 
   it('una pestaña recibe el aviso que publica otra (BroadcastChannel)', async () => {
@@ -9,7 +17,7 @@ describe('CrossTabSession', () => {
     const received: SessionSignal[] = [];
     receiver.listen((signal) => received.push(signal));
 
-    const other = new BroadcastChannel('logyco2.session');
+    const other = new BroadcastChannel(channel);
     other.postMessage('logout');
     other.postMessage('login');
     other.postMessage('otra-cosa');

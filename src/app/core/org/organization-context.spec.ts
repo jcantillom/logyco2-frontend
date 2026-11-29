@@ -1,3 +1,4 @@
+import { switchCompany } from '../../../testing/switch-company';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { buildUser, ORG_COORDINADORA, ORG_ENVIA } from '../../../testing/builders';
@@ -22,23 +23,6 @@ describe('OrganizationContext y limpieza de contexto', () => {
     expect(context.activeOrganizationId()).toBe(ORG_ENVIA.id);
   });
 
-  it('select cambia la empresa activa', () => {
-    expect(context.select(ORG_COORDINADORA.id)).toBeTrue();
-    expect(context.activeMembership()?.organization.name).toBe('Coordinadora');
-  });
-
-  it('rechaza seleccionar una empresa sin membresía', () => {
-    expect(context.select('00000000-0000-4000-8000-000000000000')).toBeFalse();
-    expect(context.activeOrganizationId()).toBe(ORG_ENVIA.id);
-  });
-
-  it('seleccionar la misma empresa no descarta estado', () => {
-    const resource = registry.track(new ScopedResource<string>());
-    resource.data.set('datos de ENVIA');
-    expect(context.select(ORG_ENVIA.id)).toBeFalse();
-    expect(resource.data()).toBe('datos de ENVIA');
-  });
-
   it('al cambiar de empresa se descarta TODO el estado registrado', () => {
     const a = registry.track(new ScopedResource<string>());
     const b = registry.track(new ScopedResource<number>());
@@ -46,7 +30,7 @@ describe('OrganizationContext y limpieza de contexto', () => {
     a.status.set('ready');
     b.data.set(42);
 
-    context.select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
 
     expect(a.data()).toBeNull();
     expect(a.status()).toBe('idle');
@@ -59,7 +43,7 @@ describe('OrganizationContext y limpieza de contexto', () => {
     resource.load(pending);
     expect(resource.status()).toBe('loading');
 
-    context.select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
     pending.next('datos de ENVIA llegando tarde');
 
     expect(resource.data()).toBeNull();
@@ -82,7 +66,7 @@ describe('OrganizationContext y limpieza de contexto', () => {
   it('markAccessLost afecta solo a la empresa indicada', () => {
     context.markAccessLost(ORG_COORDINADORA.id);
     expect(context.activeAccessLost()).toBeFalse();
-    context.select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
     expect(context.activeAccessLost()).toBeTrue();
   });
 });

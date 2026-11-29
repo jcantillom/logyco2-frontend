@@ -28,30 +28,26 @@ const SECTIONS: Readonly<Record<TabId, { title: string; subtitle: string }>> = {
   styles: [
     PANEL_STYLES,
     `
-      :host { display: block; }
-      .intel { display: flex; flex-direction: column; gap: 12px; }
-      .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
-      .top h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.03em; }
+      :host { display: flex; flex-direction: column; flex: 1 1 0; }
+      /* Cadena de cajas flexibles: en una ruta «fit» (espacio de empresa) la pantalla mide el alto de la zona de contenido y los gráficos toman el sobrante
+         (entre un mínimo y ≈320 px); en la consola (sin «fit») mide al menos el alto de la ventana y crece si hace falta. */
+      .intel { container: intel / inline-size; display: flex; flex-direction: column; gap: 8px; flex: 1 1 0; }
+      .intel:not(.fit) { min-height: calc(100dvh - var(--header-h) - 56px); }
+      .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; }
+      .top h1 { margin: 0; font-size: 1.45rem; letter-spacing: -0.03em; }
       .top h1 sub { font-size: 0.6em; }
-      .top p { margin: 2px 0 0; color: var(--c-mu); font-size: 0.9rem; max-width: 640px; }
+      .top p { margin: 0; color: var(--c-mu); font-size: 0.86rem; max-width: 760px; }
       .admin-link { display: inline-flex; align-items: center; gap: 8px; background: var(--c-sf); }
       .admin-link svg { width: 16px; height: 16px; }
-      .area { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-      .tab-panel { min-height: 0; }
-      .foot-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 0.74rem; color: var(--c-mu); }
+      .area { display: flex; flex-direction: column; gap: 8px; flex: 1 1 0; }
+      .tab-panel { display: flex; flex-direction: column; flex: 1 1 0; }
+      .foot-note { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; margin: 0; font-size: max(var(--fs-floor, 0rem), 0.72rem); color: var(--c-mu); }
       .foot-note span { display: inline-flex; align-items: center; gap: 8px; }
       .foot-note svg { width: 16px; height: 16px; }
-
-      /* A pantalla completa (escritorio, ventana alta): todo cabe en la ventana; las gráficas toman el alto sobrante. */
-      @media (min-width: 1101px) and (min-height: 700px) {
-        .intel { height: calc(100dvh - var(--header-h) - 56px); }
-        .area { flex: 1 1 0; }
-        .tab-panel { flex: 1 1 0; overflow-y: auto; display: block; }
-      }
     `,
   ],
   template: `
-    <div class="page intel">
+    <div class="page intel" [class.fit]="fit()">
       <header class="top">
         <div>
           @if (tab() === 'overview') { <h1>LoGyCO<sub>2</sub> Intelligence</h1> } @else { <h1 data-testid="section-title">{{ heading().title }}</h1> }
@@ -101,6 +97,8 @@ export class IntelligenceComponent {
   protected readonly sharedError = this.facade.sharedError;
   private readonly route = inject(ActivatedRoute);
   protected readonly tab = toSignal<TabId, TabId>(this.route.data.pipe(map((data) => (data['section'] as TabId | undefined) ?? 'overview')), { initialValue: 'overview' });
+  /** Ruta «fit» (espacio de empresa): la pantalla cabe en la zona de contenido sin scroll de página. */
+  protected readonly fit = toSignal(this.route.data.pipe(map((data) => data['fit'] === true)), { initialValue: false });
   protected readonly heading = computed(() => SECTIONS[this.tab()]);
   /** Última actualización exitosa de cualquier fuente. */
   protected readonly lastUpdate = computed(() => {

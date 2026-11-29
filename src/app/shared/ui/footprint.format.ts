@@ -52,7 +52,7 @@ export const coverageShort = (calculated: number, inScope: number): string => `$
 export function coverageHint(calculated: number, inScope: number, pct: number | null): string {
   const share = pct === null ? '' : ` (${PERCENT.format(pct)} % de los viajes)`;
 
-  return `Resultado parcial: ${coverageLine(calculated, inScope)}${share}. ${COVERAGE_CAVEAT}`;
+  return `Resultado parcial: ${COUNT.format(calculated)} de ${COUNT.format(inScope)} ${inScope === 1 ? 'viaje elegible' : 'viajes elegibles'} calculados${share}. ${COVERAGE_CAVEAT}`;
 }
 
 type OriginTotals = Pick<FootprintTotals, 'measuredKgCo2' | 'estimatedKgCo2' | 'measuredTrips' | 'estimatedTrips'> & Partial<Pick<FootprintTotals, 'byOrigin'>>;
@@ -63,11 +63,17 @@ const referenceOf = (totals: Partial<Pick<FootprintTotals, 'byOrigin'>>) => (tot
 /** Nombre de la fuente de la referencia: SOLO el texto del servidor; sin él, un rótulo genérico (nunca un nombre de fuente fijo). */
 const referenceLabelOf = (totals: Partial<Pick<FootprintTotals, 'byOrigin'>>): string => totals.byOrigin?.referenceLabel ?? 'Estimado (referencia técnica)';
 
-/** «Medido 2.499 kg · Estimado 3.089 kg»; con viajes de referencia, «… · Estimado (referencia Steer/ANDI) 400 kg»: de dónde sale el consumo del total (textos y cifras del servidor). */
+/**
+ * «Medido 2.499 kg · Estimado 3.089 kg»; con viajes de referencia, «… · Estimado (referencia Steer/ANDI) 400 kg»: de dónde sale el consumo del total (textos y cifras del servidor).
+ * Cada cubeta sale una sola vez: si toda la parte estimada es de referencia (misma cifra), se muestra solo la de referencia, que es la que dice de dónde viene.
+ */
 export function measuredEstimatedLine(totals: Pick<FootprintTotals, 'measuredKgCo2' | 'estimatedKgCo2'> & Partial<Pick<FootprintTotals, 'byOrigin'>>): string {
   const reference = referenceOf(totals);
+  const measured = `Medido ${formatKgCo2(totals.measuredKgCo2)} kg`;
 
-  return `Medido ${formatKgCo2(totals.measuredKgCo2)} kg · Estimado ${formatKgCo2(totals.estimatedKgCo2)} kg${reference ? ` · ${referenceLabelOf(totals)} ${formatKgCo2(reference.kgCo2)} kg` : ''}`;
+  if (reference && formatKgCo2(reference.kgCo2) === formatKgCo2(totals.estimatedKgCo2)) return `${measured} · ${referenceLabelOf(totals)} ${formatKgCo2(reference.kgCo2)} kg`;
+
+  return `${measured} · Estimado ${formatKgCo2(totals.estimatedKgCo2)} kg${reference ? ` · ${referenceLabelOf(totals)} ${formatKgCo2(reference.kgCo2)} kg` : ''}`;
 }
 
 /** Explicación completa de medido y estimado, para el `title` y el texto accesible. */
@@ -79,14 +85,12 @@ export function measuredEstimatedHint(totals: OriginTotals): string {
   return reference ? `${base} De lo estimado, ${formatKgCo2(reference.kgCo2)} kg CO₂ en ${trips(reference.trips)} usan una referencia teórica (${referenceLabelOf(totals)}), no un rendimiento de tu flota.` : base;
 }
 
-const UNIT_LABELS: Readonly<Record<string, string>> = { gal: 'gal', m3: 'm³' };
-
-/** Unidad de consumo para mostrar («gal», «m³»); una unidad desconocida se muestra tal cual. */
-export const unitLabel = (unit: string): string => UNIT_LABELS[unit] ?? unit;
+/** Unidad legible (única definición): `gal` → «gal», `m3` → «m³», `km/m3` → «km/m³», `kg_CO2/gal` → «kg CO₂/gal»; una unidad sin formato especial se muestra tal cual. */
+export const unitLabel = (unit: string): string => unit.replace('_CO2', ' CO₂').replace(/m3$/, 'm³');
 
 /** Consumo del combustible con su unidad («1.234 gal», «560 m³»); vacío si no hay. */
 export function consumptionText(fuel: Pick<FootprintFuelResult, 'consumption'>): string {
-  return fuel.consumption.filter((c) => Number.isFinite(c.quantity) && c.quantity >= 0).map((c) => `${COUNT.format(Math.round(c.quantity))} ${UNIT_LABELS[c.unit] ?? c.unit}`).join(' · ');
+  return fuel.consumption.filter((c) => Number.isFinite(c.quantity) && c.quantity >= 0).map((c) => `${COUNT.format(Math.round(c.quantity))} ${unitLabel(c.unit)}`).join(' · ');
 }
 
 /** Por qué todavía no hay emisiones: si hay viajes pendientes o bloqueados, cuántos son; si no, que aún no se calcula nada. */

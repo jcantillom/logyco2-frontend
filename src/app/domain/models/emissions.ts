@@ -61,7 +61,8 @@ export interface FreightVehicle {
   /** Nombre corto para la tarjeta («Camión rígido»). */
   readonly shortName: string;
   readonly family: VehicleFamily;
-  readonly truckAxles: number;
+  /** `null` en una configuración operativa (C1) cuya fuente no informa ejes. */
+  readonly truckAxles: number | null;
   readonly trailerAxles: number;
   /** Ejes del camión o tractocamión por grupo, del delantero al trasero (`[1, 2]` = uno al frente y un tándem atrás). */
   readonly truckAxleGroups: readonly number[];
@@ -69,7 +70,7 @@ export interface FreightVehicle {
   /** Disposiciones alternativas de ejes; vacío si solo hay una. */
   readonly layouts: readonly AxleLayoutOption[];
   readonly trailerKind: TrailerKind | null;
-  readonly totalAxles: number;
+  readonly totalAxles: number | null;
   readonly description: string;
   /** Peso bruto vehicular máximo; `null` si hay varias variantes o no está verificado. */
   readonly grossWeightKg: number | null;
@@ -81,6 +82,8 @@ export interface FreightVehicle {
   readonly notes: string | null;
   /** El servidor marca los vehículos que se destacan en la guía; si no informa nada es `false`. */
   readonly featured: boolean;
+  /** `false` en un código operativo que la Res. 20223040045295/2022 no define (C1: sin ejes ni PBV); si el servidor no informa nada es `true`. */
+  readonly regulatory: boolean;
 }
 
 export interface VehicleCatalog {

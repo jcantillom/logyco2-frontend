@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { CloseOnBackdropDirective } from '../../shared/ui/close-on-backdrop.directive';
 import { EmissionsFacade } from './emissions.facade';
-import { factorValue, unitLabel } from './emissions.format';
+import { factorValue } from './emissions.format';
+import { unitLabel } from '../../shared/ui/footprint.format';
 import { parseDecimal } from './emissions.validators';
 
 const RESULT = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 4 });

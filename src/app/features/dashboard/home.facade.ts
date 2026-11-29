@@ -5,11 +5,12 @@ import { ScopedResource } from '../../core/org/scoped-resource';
 import { Organization } from '../../domain/models/organization';
 import { OrganizationsRepository } from '../../domain/repositories/identity.repositories';
 import { BellAlert } from '../../shared/layouts/actions-bell.component';
+import { ShellActions } from '../../shared/layouts/shell-actions';
 import { LinksFacade } from '../organizations/links.facade';
 
 /** Datos reales de la empresa activa para su Resumen y para la campana de acciones pendientes. */
 @Injectable({ providedIn: 'root' })
-export class HomeFacade {
+export class HomeFacade implements ShellActions {
   private readonly organizations = inject(OrganizationsRepository);
   private readonly context = inject(OrganizationContext);
   private readonly registry = inject(ContextResetRegistry);

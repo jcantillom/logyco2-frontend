@@ -105,6 +105,8 @@ export interface PossibleDuplicate {
 export interface DuplicateFilter {
   /** Solo los posibles duplicados de una carga. */
   readonly importFileId?: string;
+  /** `held` (por defecto): los que esperan decisión. `auto`: los que el sistema resolvió solo (solo lectura). */
+  readonly resolution?: 'held' | 'auto';
 }
 
 /** Decisión sobre uno o varios viajes retenidos (los `a` de los pares; hasta 500 por petición). */

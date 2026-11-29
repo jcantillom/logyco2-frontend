@@ -1,18 +1,23 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { AccessPolicy } from '../../core/auth/access-policy';
 import { Vehicle, VehicleFilter, VehicleStatus, VehicleSummary } from '../../domain/models/vehicles';
+import { watchFit } from '../../shared/ui/fit-height';
+import { formatCount } from '../../shared/ui/number-format';
 import { PaginationComponent } from '../../shared/ui/pagination.component';
 import { ResourceStateComponent } from '../../shared/ui/resource-state.component';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { KPI_TILE_STYLES } from '../../shared/ui/kpi-tile.styles';
 import { TRUCK_ICON } from '../../shared/ui/icons';
 import { VehicleInventory } from './vehicle-inventory';
-import { ORIGIN_LABELS, efficiencyText } from './vehicle-efficiency.view';
+import { ORIGIN_LABELS, efficiencyListText, efficiencyText } from './vehicle-efficiency.view';
+import { DEFAULT_ROWS, rowsFor } from './vehicle-inventory.fit';
+import { UNRECOGNIZED_CONFIGURATION, UNRECOGNIZED_CONFIGURATION_HINT, isUnrecognizedConfiguration, vehicleTypeLabel } from './vehicles.display';
 import { FUEL_OPTIONS, SOURCE_LABELS, STATUS_LABELS, fuelLabel } from './vehicles.labels';
+import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/timing';
 
 /** Trazos de los íconos (viewBox 24, sin relleno). */
 const ICONS = {
@@ -47,11 +52,13 @@ interface Tile {
   styles: [
     KPI_TILE_STYLES,
     `
-      :host { display: block; }
+      :host { display: block; container-type: inline-size; }
       svg.i { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-      .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-      .kpis .skeleton { height: 84px; border-radius: 14px; }
-      .panel { border: 1px solid var(--c-bd); border-radius: 16px; background: var(--c-sf); padding: 16px 20px; box-shadow: var(--shadow); }
+      .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 280px)); gap: 12px; }
+      .kpis .skeleton { height: 60px; border-radius: 14px; }
+      .kpis { --kpi-chip: 40px; --kpi-glyph: 22px; }
+      .panel { border: 1px solid var(--c-bd); border-radius: 16px; background: var(--c-sf); padding: 14px 20px 16px; box-shadow: var(--shadow); }
+      .anchor { height: 0; }
       .tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
       .tools .grow { flex: 1 1 220px; }
       .search { position: relative; display: block; max-width: 340px; }
@@ -60,18 +67,22 @@ interface Tile {
       .btn-f { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--c-bd); background: var(--c-sf); color: var(--c-head); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
       .btn-f:hover, .btn-f[aria-expanded='true'] { border-color: var(--c-primary); background: var(--c-ok-soft); }
       .btn-f:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
-      .btn-f i { font-style: normal; background: var(--c-primary); color: var(--c-sf); border-radius: 999px; padding: 0 7px; font-size: 0.74rem; font-weight: 800; }
+      .btn-f i { font-style: normal; background: var(--c-primary); color: var(--c-sf); border-radius: 999px; padding: 0 7px; font-size: 0.75rem; font-weight: 800; }
       .add { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; }
       .filters { display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
       .filters select.input { min-height: 40px; width: auto; border-radius: 10px; }
       .tw { border: 1px solid var(--c-bd); border-radius: 14px; overflow: hidden; }
-      .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.87rem; }
-      .tbl th { text-align: left; padding: 10px 14px; font-weight: 600; font-size: 0.82rem; color: var(--c-text2); background: var(--c-s2); white-space: nowrap; border-bottom: 1px solid var(--c-bd); }
-      .tbl td { padding: 9px 14px; border-bottom: 1px solid var(--c-bd); vertical-align: middle; }
+      .tbl { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 0.87rem; }
+      .tbl .c-plate { width: 14%; } .tbl .c-cfg { width: 15%; } .tbl .c-type { width: 21%; } .tbl .c-fuel { width: 9%; } .tbl .c-eff { width: 15%; } .tbl .c-year { width: 6%; } .tbl .c-state { width: 7%; } .tbl .c-date { width: 8%; } .tbl .c-act { width: 84px; }
+      .tbl th { text-align: left; height: 41px; padding: 0 14px; font-weight: 600; font-size: 0.82rem; color: var(--c-text2); background: var(--c-s2); white-space: nowrap; border-bottom: 1px solid var(--c-bd); }
+      .tbl td { height: 54px; box-sizing: border-box; padding: 4px 14px; border-bottom: 1px solid var(--c-bd); vertical-align: middle; overflow: hidden; }
+      .tbl tbody tr { height: 54px; }
+      .tx { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tx2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; }
       .tbl thead th:not(:first-child), .tbl td { text-align: center; }
       .tbl tbody tr:last-child td { border-bottom: 0; }
       .tbl tbody tr:hover td { background: color-mix(in srgb, var(--c-s2) 60%, transparent); }
-      .tbl tbody th { padding: 9px 14px; border-bottom: 1px solid var(--c-bd); background: none; font-size: inherit; font-weight: 700; letter-spacing: 0.03em; color: var(--c-head); text-align: left; }
+      .tbl tbody th { height: 54px; box-sizing: border-box; padding: 4px 14px; overflow: hidden; border-bottom: 1px solid var(--c-bd); background: none; font-size: inherit; font-weight: 700; letter-spacing: 0.03em; color: var(--c-head); text-align: left; }
       .tbl tbody tr:last-child th { border-bottom: 0; }
       .tbl small { display: block; color: var(--c-mu); font-size: 0.76rem; }
       .tbl .nw { white-space: nowrap; }
@@ -86,11 +97,13 @@ interface Tile {
       .empty p { margin: 6px auto 14px; max-width: 460px; color: var(--c-mu); }
       .empty .row { justify-content: center; }
       .empty-ico { display: inline-grid; place-items: center; width: 52px; height: 52px; margin-bottom: 12px; border-radius: 50%; background: var(--c-ok-soft); color: var(--c-primary); font-size: 24px; }
-      .foot { margin-top: 12px; }
-      @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-      @media (max-width: 768px) {
+      .foot { margin-top: 12px; min-height: 36px; }
+            @container (max-width: 720px) {
         .kpis { grid-template-columns: 1fr; }
         .panel { padding: 14px; }
+        .tbl { table-layout: auto; }
+        .tbl td, .tbl tbody th { height: auto; overflow: visible; }
+        .tbl tbody tr { height: auto; }
         .tw { border: 0; border-radius: 0; overflow: visible; }
         .tbl thead { display: none; }
         .tbl, .tbl tbody { display: block; }
@@ -110,9 +123,9 @@ interface Tile {
         @if (source().summary.data(); as s) {
           @for (t of tiles(s); track t.id) {
             @if (readOnly()) {
-              <div class="kpi" [class]="t.tone" [attr.data-testid]="'tile-' + t.id"><ng-container *ngTemplateOutlet="body; context: { $implicit: t }" /></div>
+              <div class="kpi sm" [class]="t.tone" [attr.data-testid]="'tile-' + t.id"><ng-container *ngTemplateOutlet="body; context: { $implicit: t }" /></div>
             } @else {
-              <button type="button" class="kpi" [class]="t.tone" [attr.data-testid]="'tile-' + t.id" (click)="t.action()"><ng-container *ngTemplateOutlet="body; context: { $implicit: t }" /></button>
+              <button type="button" class="kpi sm" [class]="t.tone" [attr.data-testid]="'tile-' + t.id" (click)="t.action()"><ng-container *ngTemplateOutlet="body; context: { $implicit: t }" /></button>
             }
           }
         } @else if (source().summary.status() === 'error') {
@@ -125,7 +138,7 @@ interface Tile {
           @for (n of [1, 2]; track n) { <span class="skeleton"></span> }
         }
       </section>
-      <ng-template #body let-t><span class="label">{{ t.label }}</span><b class="value">{{ t.value }}</b><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="t.icon" /></svg></span></ng-template>
+      <ng-template #body let-t><span class="label">{{ t.label }}</span><b class="value">{{ count(t.value) }}</b><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="t.icon" /></svg></span></ng-template>
 
       <section class="panel" aria-labelledby="vehicles-heading">
         <h2 id="vehicles-heading" class="sr-only">Lista de vehículos</h2>
@@ -171,8 +184,9 @@ interface Tile {
           </div>
         }
 
+        <div #rowsAnchor class="anchor" aria-hidden="true"></div>
         <app-resource-state [status]="source().list.status()" [error]="source().list.error()" (retry)="source().loadList()">
-          <p class="sr-only" aria-live="polite" data-testid="results-live">{{ source().list.data()?.total ?? 0 }} {{ source().list.data()?.total === 1 ? 'vehículo' : 'vehículos' }}</p>
+          <p class="sr-only" aria-live="polite" data-testid="results-live">{{ count(source().list.data()?.total ?? 0) }} {{ source().list.data()?.total === 1 ? 'vehículo' : 'vehículos' }}</p>
           @if (source().list.data(); as page) {
             @if (page.total === 0) {
               <div class="empty" data-testid="vehicles-empty">
@@ -199,21 +213,21 @@ interface Tile {
                   <caption class="sr-only">Vehículos de la empresa</caption>
                   <thead>
                     <tr>
-                      <th scope="col">Placa</th><th scope="col">Configuración</th><th scope="col">Tipo</th><th scope="col">Combustible</th>@if (!readOnly()) { <th scope="col">Rendimiento</th> }<th scope="col">Modelo</th>
-                      <th scope="col">Estado</th><th scope="col">Fecha de registro</th><th scope="col"><span class="sr-only">Acciones</span></th>
+                      <th scope="col" class="c-plate">Placa</th><th scope="col" class="c-cfg">Configuración</th><th scope="col" class="c-type">Tipo</th><th scope="col" class="c-fuel">Combustible</th>@if (!readOnly()) { <th scope="col" class="c-eff">Rendimiento</th> }<th scope="col" class="c-year">Modelo</th>
+                      <th scope="col" class="c-state">Estado</th><th scope="col" class="c-date">Fecha de registro</th><th scope="col" class="c-act"><span class="sr-only">Acciones</span></th>
                     </tr>
                   </thead>
                   <tbody>
                     @for (v of page.items; track v.id) {
                       <tr>
-                        <th scope="row" class="k-plate">{{ v.plate }}@if (v.plateOriginal !== v.plate) { <small>Como llegó: {{ v.plateOriginal }}</small> }@if (v.source === 'IMPORT') { <small data-testid="source-import">Origen: {{ sourceLabels.IMPORT }}</small> }</th>
-                        <td data-l="Configuración">{{ v.configurationCode ?? '—' }}@if (v.configurationCode && !v.configurationRecognized) { <small>No reconocida</small> }</td>
-                        <td data-l="Tipo">{{ v.vehicleType ?? '—' }}</td>
-                        <td data-l="Combustible">{{ fuelText(v.fuelType) }}</td>
+                        <th scope="row" class="k-plate"><span class="tx">{{ v.plate }}</span>@if (v.plateOriginal !== v.plate || v.source === 'IMPORT') { <small class="tx" [attr.title]="plateNote(v)">@if (v.plateOriginal !== v.plate) { Como llegó: {{ v.plateOriginal }} }@if (v.plateOriginal !== v.plate && v.source === 'IMPORT') { · }@if (v.source === 'IMPORT') { <span data-testid="source-import">Origen: {{ sourceLabels.IMPORT }}</span> }</small> }</th>
+                        <td data-l="Configuración"><span class="tx">{{ v.configurationCode ?? '—' }}</span>@if (unrecognized(v)) { <small class="tx warn" data-testid="config-unrecognized" [attr.title]="unrecognizedHint">{{ unrecognizedText }}</small> }</td>
+                        <td data-l="Tipo"><span class="tx2" [attr.title]="typeText(v)">{{ typeText(v) }}</span></td>
+                        <td data-l="Combustible"><span class="tx">{{ fuelText(v.fuelType) }}</span></td>
                         @if (!readOnly()) {
                           <td data-l="Rendimiento" data-testid="efficiency-cell">
                             @if (v.efficiency; as e) {
-                              <span class="eff"><span class="nw">{{ valueText(e.value, e.unit) }}</span><app-status-badge [label]="originLabels[e.origin]" /></span>
+                              <span class="eff"><span class="nw" [attr.title]="fullText(e.value, e.unit)">{{ valueText(e.value, e.unit) }}</span><app-status-badge [label]="originLabels[e.origin]" /></span>
                             } @else {
                               <span class="muted nw" data-testid="efficiency-none">Sin rendimiento</span>
                             }
@@ -228,7 +242,7 @@ interface Tile {
                   </tbody>
                 </table>
               </div>
-              <div class="foot"><app-pagination [page]="page" (pageChange)="source().loadList({ page: $event })" /></div>
+              <div class="foot"><app-pagination [page]="page" [always]="true" (pageChange)="source().loadList({ page: $event })" /></div>
             }
           }
         </app-resource-state>
@@ -237,6 +251,8 @@ interface Tile {
 })
 export class VehicleInventoryComponent {
   private readonly access = inject(AccessPolicy);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly anchor = viewChild<ElementRef<HTMLElement>>('rowsAnchor');
 
   readonly source = input.required<VehicleInventory>();
   readonly readOnly = input(false);
@@ -257,7 +273,12 @@ export class VehicleInventoryComponent {
   protected readonly fuelOptions = FUEL_OPTIONS;
   protected readonly fuelText = fuelLabel;
   protected readonly originLabels = ORIGIN_LABELS;
-  protected readonly valueText = efficiencyText;
+  protected readonly valueText = efficiencyListText;
+  protected readonly fullText = efficiencyText;
+  protected readonly count = formatCount;
+  protected readonly unrecognized = isUnrecognizedConfiguration;
+  protected readonly unrecognizedText = UNRECOGNIZED_CONFIGURATION;
+  protected readonly unrecognizedHint = UNRECOGNIZED_CONFIGURATION_HINT;
   protected readonly search = new FormControl('', { nonNullable: true });
   protected readonly filtersOpen = signal(false);
   protected readonly canManage = computed(() => !this.readOnly() && this.access.can('vehicles:manage'));
@@ -272,7 +293,26 @@ export class VehicleInventoryComponent {
       untracked(() => this.search.setValue(search, { emitEvent: false }));
     });
 
-    this.search.valueChanges.pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(inject(DestroyRef))).subscribe((value) => this.applyFilter({ search: value.trim() || undefined }));
+    // Las filas por página salen del alto que queda en el área de contenido; la consola de plataforma no lo ajusta.
+    effect((onCleanup) => {
+      const anchor = this.anchor()?.nativeElement;
+
+      if (!anchor || this.readOnly()) return;
+
+      const stop = watchFit(this.host.nativeElement, anchor, Array.from(this.host.nativeElement.querySelectorAll('.kpis, .tools')), (below) => untracked(() => this.source().setPageSize?.(below === null ? DEFAULT_ROWS : rowsFor(below))));
+
+      onCleanup(stop);
+    });
+
+    this.search.valueChanges.pipe(debounceTime(SEARCH_DEBOUNCE_MS), distinctUntilChanged(), takeUntilDestroyed(inject(DestroyRef))).subscribe((value) => this.applyFilter({ search: value.trim() || undefined }));
+  }
+
+  protected typeText(v: Vehicle): string {
+    return vehicleTypeLabel(v, this.source().catalog.data()?.items);
+  }
+
+  protected plateNote(v: Vehicle): string {
+    return [v.plateOriginal !== v.plate ? `Como llegó: ${v.plateOriginal}` : null, v.source === 'IMPORT' ? `Origen: ${SOURCE_LABELS.IMPORT}` : null].filter(Boolean).join(' · ');
   }
 
   protected tiles(s: VehicleSummary): readonly Tile[] {

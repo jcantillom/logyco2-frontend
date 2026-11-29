@@ -8,14 +8,14 @@ import { createRotation } from '../../shared/ui/rotation';
 import { ROUTES_ATTRIBUTION } from '../imports/imports.labels';
 import { coverageHint, measuredEstimatedHint, measuredEstimatedLine, tripsInScope, withPossibleDuplicates } from '../../shared/ui/footprint.format';
 import { hasEmissions, noEmissionsText } from './footprint.view';
-import { fuelResults, totalsView } from './result.view';
+import { KG_UNIT, formatKg, fuelResults, totalsView } from './result.view';
 
 const LEAF = 'M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19c2-5 6-8 10-10';
 const ROUTE = 'M6 19a2 2 0 1 0 .01 0M18 5a2 2 0 1 0 .01 0M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6';
 const BOX = 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9';
 
 /**
- * Tarjeta «Resultado del periodo»: la protagonista del Resumen: la misma receta visual que «Factor de emisión» (fondo claro, degradado suave en la esquina, filete de 3 px, borde fino) con el verde autorizado de LOGYCA (aguamarina) como color de marca. Mitad izquierda: kg CO₂ por combustible del periodo (con su consumo), que rota igual
+ * Tarjeta «Resultado del periodo»: la protagonista del Resumen: la misma receta visual que «Factor de emisión» (fondo claro, degradado suave en la esquina, filete de 3 px, borde fino) con el verde autorizado de LOGYCA (aguamarina) como color de marca. Mitad izquierda: el TOTAL de kg CO₂ del periodo como titular fijo (el mismo de la tarjeta «Huella») y, debajo, el aporte de cada combustible (con su consumo), que rota igual
  * que «Factor de emisión» (cada 3 s, tres segmentos, pausas), y una línea corta «Medido · Estimado»; si el resultado es parcial lo marca con «Parcial» junto al periodo.
  * Sin viajes calculados muestra el estado vacío, sin rotación ni cifras inventadas. Mitad derecha: distancia total y carga transportada del periodo elegido (datos reales del Excel, sumando solo los viajes que
  * las traen). Presentacional: los counts los comparte `ImportsOverviewFacade` y la huella `FootprintFacade`.
@@ -39,7 +39,7 @@ const BOX = 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9';
       .head { display: flex; align-items: center; gap: 12px; min-width: 0; padding-right: 30px; --tone: var(--c-success); --chip-bg: color-mix(in srgb, var(--card-accent) 20%, var(--c-sf)); }
       .ht { min-width: 0; overflow: hidden; }
       /* Entrada al detalle «Metodología y calidad del dato»: a la derecha del encabezado, con rótulo corto (el nombre completo va en aria-label y title) y el encabezado sin envolver: no suma altura. */
-      .mlink { flex: none; margin-left: auto; padding: 2px 4px; border: 0; background: none; color: var(--c-accent); font: inherit; font-size: 0.78rem; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; cursor: pointer; }
+      .mlink { flex: none; display: inline-flex; align-items: center; min-height: 24px; margin-left: auto; padding: 2px 4px; border: 0; background: none; color: var(--c-accent); font: inherit; font-size: 0.78rem; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; cursor: pointer; }
       .mlink:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; border-radius: 4px; }
       h2 { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--c-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .sub { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 2px 0 0; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 0.78rem; color: var(--c-text2); }
@@ -53,6 +53,7 @@ const BOX = 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9';
       .unit { font-size: 0.95rem; font-weight: 700; color: var(--c-text2); white-space: nowrap; }
       .fuel { display: flex; align-items: center; gap: 8px; margin-top: 4px; min-width: 0; font-size: 0.86rem; font-weight: 600; color: var(--c-text2); }
       .fuel .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .fuel .fk { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--c-head); }
       .share { flex: none; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--card-accent) 14%, var(--c-sf)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card-accent) 40%, var(--c-sf)); color: var(--c-head); font-size: 0.72rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
       .split { display: flex; gap: 2px; height: 4px; border-radius: 3px; overflow: hidden; background: var(--c-s3); }
       .split i { display: block; min-width: 0; }
@@ -61,6 +62,8 @@ const BOX = 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9';
       .split i.e { background: color-mix(in srgb, var(--card-accent) 40%, var(--c-sf)); }
       .pchip.partial { background: var(--c-sf); box-shadow: inset 0 0 0 1px var(--c-primary); }
       .note { display: block; font-size: 0.74rem; line-height: 1.2; color: var(--c-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      /* «Medido X kg · Estimado Y kg»: las dos cifras siempre visibles; si no caben en una línea se parte en dos (nunca se recorta lo que explica el total). */
+      .note.wrap { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; cursor: help; }
       .wait { display: flex; align-items: center; gap: 12px; }
       .leaf { flex: none; width: 36px; height: 36px; fill: color-mix(in srgb, var(--card-accent) 14%, transparent); stroke: var(--c-success); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.7; }
       .help { display: block; font-size: 0.78rem; color: var(--c-text2); }
@@ -110,11 +113,11 @@ const BOX = 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9';
             @case ('ready') {
               @if (current(); as fuel) {
                 <div>
+                  <span class="row"><b class="big" data-testid="result-value">{{ fuel.value }}</b><span class="unit" data-testid="result-unit">{{ unit }}</span></span>
                   <div [attr.aria-live]="rotation.live()" aria-atomic="true" data-testid="result-live">
                     @for (code of [fuel.fuelCode]; track code) {
                       <div class="swap">
-                        <span class="row"><b class="big" data-testid="result-value">{{ fuel.value }}</b><span class="unit" data-testid="result-unit">{{ fuel.unit }}</span></span>
-                        <span class="fuel"><span class="nm" data-testid="result-fuel-name" [attr.title]="fuel.name + (fuel.consumption ? ' · ' + fuel.consumption : '')">{{ fuel.name }}@if (fuel.consumption) { <span data-testid="result-consumption"> · {{ fuel.consumption }}</span> }</span>@if (fuel.share) { <span class="share" data-testid="result-share" [attr.title]="fuel.share + ' % del total de kg CO₂ del periodo'">{{ fuel.share }} %</span> }</span>
+                        <span class="fuel"><span class="nm" data-testid="result-fuel-name" [attr.title]="fuel.name + (fuel.consumption ? ' · ' + fuel.consumption : '')">{{ fuel.name }}@if (fuel.consumption) { <span data-testid="result-consumption"> · {{ fuel.consumption }}</span> }</span><span class="fk" data-testid="result-total" [attr.title]="'Total de kg CO₂ del periodo, de todos los combustibles'">de {{ totalValue() }} kg</span>@if (fuel.share) { <span class="share" data-testid="result-share" [attr.title]="fuel.share + ' % del total de kg CO₂ del periodo'">{{ fuel.share }} %</span> }</span>
                       </div>
                     }
                   </div>
@@ -130,7 +133,7 @@ const BOX = 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9';
                   </div>
                 }
                 @if (split(); as s) { <span class="split" aria-hidden="true" data-testid="result-split"><i class="m" [style.flex-grow]="s.measured"></i><i class="e" [style.flex-grow]="s.estimated"></i>@if (s.reference > 0) { <i class="r" data-testid="result-split-reference" [style.flex-grow]="s.reference"></i> }</span> }
-                @if (measured(); as m) { <span class="note" data-testid="result-measured" [attr.title]="m.hint">{{ m.line }}<span class="sr-only" data-testid="result-measured-hint">. {{ m.hint }}</span></span> }
+                @if (measured(); as m) { <span class="note wrap" data-testid="result-measured" [attr.title]="m.hint">{{ m.line }}<span class="sr-only" data-testid="result-measured-hint">. {{ m.hint }}</span></span> }
               } @else {
                 <div class="wait">
                   <svg class="leaf" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="leafIcon" /></svg>
@@ -220,6 +223,9 @@ export class ResultCardComponent {
   protected readonly rotation = createRotation({ count: () => this.items().length, active: () => true });
   protected readonly current = computed(() => this.items()[this.rotation.index() % Math.max(1, this.items().length)] ?? null);
   protected readonly totals = computed(() => totalsView(this.counts()));
+  protected readonly unit = KG_UNIT;
+  /** El titular es SIEMPRE el total del periodo (el mismo `totals.kg_co2` de la tarjeta «Huella»); lo que rota debajo es el aporte de cada combustible. */
+  protected readonly totalValue = computed(() => formatKg(this.footprint()?.totals.kgCo2 ?? 0));
   protected readonly partial = computed(() => hasEmissions(this.footprint()) && (this.footprint()?.totals.partial ?? false));
   protected readonly partialHint = computed(() => {
     const t = this.footprint()?.totals;

@@ -43,6 +43,20 @@ describe('HttpDuplicatesRepository', () => {
     request.flush(duplicatesBody([]));
   });
 
+  it('resolution=auto solo viaja cuando se pide y el valor por defecto no lo envía', () => {
+    repository.list(ORG_ENVIA.id, { page: 1, pageSize: 5 }, { resolution: 'auto' }).subscribe();
+    const auto = http.expectOne((r) => r.url === DUPLICATES_URL);
+
+    expect(auto.request.params.get('resolution')).toBe('auto');
+    auto.flush(duplicatesBody([]));
+
+    repository.list(ORG_ENVIA.id, { page: 1, pageSize: 5 }, { resolution: 'held' }).subscribe();
+    const held = http.expectOne((r) => r.url === DUPLICATES_URL);
+
+    expect(held.request.params.has('resolution')).toBeFalse();
+    held.flush(duplicatesBody([]));
+  });
+
   it('POST .../duplicates/resolve con trip_ids, decision y keep, y entrega resueltos y omitidos', () => {
     let result: unknown = null;
 

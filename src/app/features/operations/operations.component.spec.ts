@@ -9,6 +9,7 @@ import { SessionStore } from '../../core/auth/session.store';
 import { NAV_ITEMS } from '../../shared/layouts/nav-items';
 import { OperationTripDto } from '../../infrastructure/dto/operations.dto';
 import { OperationsComponent } from './operations.component';
+import { TripLogbookComponent } from './trip-logbook.component';
 
 /** CSS de los componentes ya compilado por Angular, sin los atributos de encapsulación ni saltos de línea. */
 const componentCss = (marker: string): string =>
@@ -17,7 +18,7 @@ const componentCss = (marker: string): string =>
     .filter((c) => c.includes(marker))
     .join('\n');
 
-describe('OperationsComponent: Operaciones logísticas', () => {
+describe('OperationsComponent: Viajes (antes Operaciones logísticas)', () => {
   let fixture: ComponentFixture<OperationsComponent>;
   let http: HttpTestingController;
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -25,7 +26,7 @@ describe('OperationsComponent: Operaciones logísticas', () => {
   const qa = <T extends HTMLElement = HTMLElement>(selector: string): T[] => Array.from(el().querySelectorAll<T>(selector));
   const text = (selector: string): string => (q(selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const listRequest = (): TestRequest => http.expectOne((r) => r.url === OPERATIONS_URL && r.method === 'GET');
-  const summaryRequest = (): TestRequest => http.expectOne((r) => r.url === `${OPERATIONS_URL}/summary`);
+  const summaryRequest = (): TestRequest => http.expectOne((r) => r.url === `${OPERATIONS_URL}/summary` && !r.params.has('exact'));
   /** «Etiqueta valor ayuda» de cada par dt/dd de una lista de definiciones (los textos pegados no se pueden comparar). */
   const rows = (selector: string): string =>
     qa(`${selector} dt`)
@@ -59,6 +60,7 @@ describe('OperationsComponent: Operaciones logísticas', () => {
     if (!http) return;
 
     http.match((r) => r.url === EXPORTS_URL && r.method === 'GET').forEach((request) => !request.cancelled && request.flush(exportsBody()));  // el panel «Reportes» pide sus trabajos al entrar
+    http.match((r) => r.url === `${OPERATIONS_URL}/summary` && r.params.has('exact')); // el conteo exacto pendiente no es lo que prueba cada caso
     http.verify();
   });
 
@@ -66,7 +68,7 @@ describe('OperationsComponent: Operaciones logísticas', () => {
     it('muestra 8 filas con fecha dd/mm/aaaa, placa, trayecto legible, distancia, carga, combustible, kg CO₂ y estado, y el título de la pantalla', () => {
       init();
 
-      expect(text('app-page-hero h1')).toBe('Operaciones logísticas');
+      expect(text('app-page-hero h1')).toBe('Viajes');
       expect(qa('[data-testid="trip-row"]').length).toBe(8);
       const cells = qa('[data-testid="trip-row"]')[0].querySelectorAll('td');
       const value = (i: number): string => (cells[i].textContent ?? '').replace(cells[i].querySelector('.lbl')?.textContent ?? '', '').replace(/\s+/g, ' ').trim();
@@ -115,10 +117,10 @@ describe('OperationsComponent: Operaciones logísticas', () => {
       expect(qa('[data-testid="trip-row"] td').length).toBe(11);
     });
 
-    it('mientras carga por primera vez muestra un esqueleto de 8 filas (las de la página) con el mismo alto, marcado aria-busy, y sin filas reales', () => {
+    it('mientras carga por primera vez muestra un esqueleto de 15 filas (las de la página) con el mismo alto, marcado aria-busy, y sin filas reales', () => {
       render();
 
-      expect(qa('[data-testid="skeleton-row"]').length).toBe(8);
+      expect(qa('[data-testid="skeleton-row"]').length).toBe(15);
       expect(q('[data-testid="trip-row"]')).toBeNull();
       expect(q('[data-testid="results"]')!.getAttribute('aria-busy')).toBe('true');
       listRequest().flush(operationsPageBody([]));
@@ -183,13 +185,25 @@ describe('OperationsComponent: Operaciones logísticas', () => {
 
   describe('pestañas y conteos', () => {
     it('las pestañas muestran los conteos del resumen y los acotados salen como «10.000+»', () => {
-      init();
+      render();
+      listRequest().flush(operationsPageBody(operationTripDtos(8), { next: 'cur-2', total: capped(254) }));
+      summaryRequest().flush({ data: tabCountsDto({ shared: capped(10000, true) }), meta: {} });
+      fixture.detectChanges();
 
       expect(text('[data-testid="count-all"]')).toBe('254');
       expect(text('[data-testid="count-calculated"]')).toBe('234');
       expect(text('[data-testid="count-pending"]')).toBe('12');
       expect(text('[data-testid="count-issues"]')).toBe('8');
       expect(text('[data-testid="count-shared"]')).toBe('10.000+');
+
+      // El conteo exacto llega después y reemplaza al acotado (nunca queda «10.000+» si el servidor sabe el total).
+      const exact = http.expectOne((r) => r.url === `${OPERATIONS_URL}/summary` && r.params.get('exact') === 'true');
+      exact.flush({ data: tabCountsDto({ all: capped(56321), calculated: capped(55000), shared: capped(10321) }), meta: {} });
+      fixture.detectChanges();
+
+      expect(text('[data-testid="count-all"]')).toBe('56.321');
+      expect(text('[data-testid="count-calculated"]')).toBe('55.000');
+      expect(text('[data-testid="count-shared"]')).toBe('10.321');
       expect(qa('[role="tab"]', ).map((t) => (t.textContent ?? '').replace(/\s+/g, ' ').trim().replace(/\s*[\d.]+\+?$/, '')).slice(0, 5)).toEqual(['Todos los viajes', 'Calculados', 'Por completar', 'Inconsistencias', 'Compartidos']);
     });
 
@@ -273,7 +287,7 @@ describe('OperationsComponent: Operaciones logísticas', () => {
       expect(next.request.params.get('cursor')).toBe('cur-2');
       next.flush(operationsPageBody(operationTripDtos(8, 9), { next: null }));
       fixture.detectChanges();
-      expect(text('[data-testid="pager"] .info')).toContain('9–16');
+      expect(text('[data-testid="pager"] .info')).toContain('16–23');
       expect(text('[data-testid="pager-total"]')).toBe('254');
       expect(q<HTMLButtonElement>('[data-testid="page-next"]')!.disabled).toBeTrue();
 
@@ -281,22 +295,56 @@ describe('OperationsComponent: Operaciones logísticas', () => {
       expect(listRequest().request.params.has('cursor')).toBeFalse();
     });
 
-    it('un total acotado se escribe «10.000+»', () => {
+    it('un total acotado se escribe «10.000+» mientras el conteo exacto no llega', () => {
       render();
       listRequest().flush(operationsPageBody(operationTripDtos(8), { next: 'c', total: capped(10000, true) }));
-      summaryRequest().flush({ data: tabCountsDto(), meta: {} });
+      summaryRequest().flush({ data: tabCountsDto({ all: capped(10000, true) }), meta: {} });
       fixture.detectChanges();
       expect(text('[data-testid="pager-total"]')).toBe('10.000+');
     });
 
-    it('el selector de filas ofrece 8, 10, 25 y 50 y 50 pide limit=50', () => {
+    it('el total del paginador pasa a ser el exacto cuando llega el conteo de la pestaña', () => {
+      render();
+      listRequest().flush(operationsPageBody(operationTripDtos(8), { next: 'c', total: capped(10000, true) }));
+      summaryRequest().flush({ data: tabCountsDto({ all: capped(10000, true) }), meta: {} });
+      http.expectOne((r) => r.url === `${OPERATIONS_URL}/summary` && r.params.get('exact') === 'true').flush({ data: tabCountsDto({ all: capped(56321) }), meta: {} });
+      fixture.detectChanges();
+      expect(text('[data-testid="pager-total"]')).toBe('56.321');
+    });
+
+    it('el selector de filas ofrece 10, 15, 25 y 50 (15 elegido) y 50 pide limit=50', () => {
       init();
       const select = q<HTMLSelectElement>('[data-testid="page-size"]')!;
 
-      expect(Array.from(select.options).map((o) => o.value)).toEqual(['8', '10', '25', '50']);
+      expect(Array.from(select.options).map((o) => o.value)).toEqual(['10', '15', '25', '50', 'auto']);
+      expect(select.value).toBe('15');
       select.value = '50';
       select.dispatchEvent(new Event('change'));
       expect(listRequest().request.params.get('limit')).toBe('50');
+    });
+
+    it('el selector ofrece «Ajustar a la pantalla»; elegirlo escribe limit=auto en la URL sin pedir otra página hasta que cambie el tamaño medido', () => {
+      init();
+      const select = q<HTMLSelectElement>('[data-testid="page-size"]')!;
+
+      expect(Array.from(select.options).map((o) => o.value)).toEqual(['10', '15', '25', '50', 'auto']);
+      expect(select.options[4].textContent).toContain('Ajustar a la pantalla');
+      select.value = 'auto';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(q<HTMLSelectElement>('[data-testid="page-size"]')!.value).toBe('auto');
+      const [, extras] = (TestBed.inject(Router).navigate as jasmine.Spy).calls.mostRecent().args;
+      expect(extras.queryParams.limit).toBe('auto');
+    });
+
+    it('distingue «Resuelto automáticamente» (dedup_rule R3a, auto_resolved) de un duplicado resuelto por una persona', () => {
+      init([
+        operationTripDto({ id: 'a', status: 'DUPLICATE', state_label: 'Duplicado', dedup_status: 'RESOLVED_DUPLICATE', dedup_rule: 'R3a', auto_resolved: true }),
+        operationTripDto({ id: 'b', status: 'DUPLICATE', state_label: 'Duplicado', dedup_status: 'RESOLVED_DUPLICATE', dedup_rule: 'R2', auto_resolved: false }),
+        operationTripDto({ id: 'c' }),
+      ]);
+
+      expect(qa('[data-testid="state-chip"]').map((c) => c.textContent!.trim())).toEqual(['Resuelto automáticamente', 'Duplicado', 'Calculado']);
     });
 
     it('«Más filtros» abre «Duplicados» (los duplicados son alcanzables con un filtro claro) y lo elegido se pide con dedup', () => {
@@ -306,7 +354,7 @@ describe('OperationsComponent: Operaciones logísticas', () => {
       expect(q('[data-testid="more-filters"]')!.getAttribute('aria-expanded')).toBe('true');
       const dedup = q<HTMLSelectElement>('[data-testid="dedup"]')!;
 
-      expect(Array.from(dedup.options).map((o) => o.textContent!.trim())).toEqual(['Solo los que cuentan', 'Duplicados confirmados', 'Posibles duplicados retenidos', 'Todos, con su estado']);
+      expect(Array.from(dedup.options).map((o) => o.textContent!.trim())).toEqual(['Solo los que cuentan', 'Duplicados confirmados', 'Resueltos automáticamente', 'Posibles duplicados retenidos', 'Todos, con su estado']);
       dedup.value = 'duplicates';
       dedup.dispatchEvent(new Event('change'));
       fixture.detectChanges();
@@ -698,16 +746,16 @@ describe('OperationsComponent: Operaciones logísticas', () => {
       expect(rows('[data-testid="detail-info"]')).toContain('Resuelto por Ana Pérez');
     });
 
-    it('ofrece el acceso a Calidad de datos solo cuando hay un posible duplicado retenido', () => {
+    it('ofrece el acceso a la revisión solo cuando hay un posible duplicado retenido', () => {
       openFirst();
       expect(q('[data-testid="detail-quality-link"]')).toBeNull();
     });
 
-    it('un posible duplicado enlaza a Calidad de datos', () => {
+    it('un posible duplicado enlaza a la revisión de viajes por confirmar en Cargar información', () => {
       const base = tripDetailDto();
       openFirst({ ...base, dedup: { ...base.dedup, status: 'POSSIBLE_DUPLICATE' } });
 
-      expect(q('[data-testid="detail-quality-link"]')!.getAttribute('href')).toBe('/calidad');
+      expect(q('[data-testid="detail-quality-link"]')!.getAttribute('href')).toBe('/cargas?revisar=duplicados');
     });
 
     it('el detalle de una carga convertida de kilogramos lo dice junto a la carga; si no, no hay nota', () => {
@@ -986,16 +1034,18 @@ describe('OperationsComponent: Operaciones logísticas', () => {
 
   describe('permisos, ruta y menú', () => {
     const operaciones = () => routes.find((r) => r.path === '')!.children!.find((r) => r.path === 'operaciones')!;
+    const lista = () => operaciones().children!.find((r) => r.path === '')!;
+    const registrar = () => operaciones().children!.find((r) => r.path === 'registrar')!;
 
     it('la ruta existe con el componente real (ya no «Próximamente») y exige `indicators:read`', async () => {
-      expect(operaciones().data).toEqual(jasmine.objectContaining({ breadcrumb: 'Operaciones logísticas' }));
-      expect(await (operaciones().loadComponent as () => Promise<unknown>)()).toBe(OperationsComponent);
+      expect(operaciones().data).toEqual(jasmine.objectContaining({ breadcrumb: 'Viajes' }));
+      expect(await (lista().loadComponent as () => Promise<unknown>)()).toBe(OperationsComponent);
 
       for (const [role, allowed] of [['ORG_ADMIN', true], ['ORG_ANALYST', true], ['ORG_VIEWER', true]] as const) {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({ providers: [...provideTestApp(), provideRouter([])] });
         signInAs(buildUser({ memberships: [membership(ORG_ENVIA, [role])] }), TestBed.inject(SessionStore));
-        const result = TestBed.runInInjectionContext(() => (operaciones().canActivate![0] as () => unknown)());
+        const result = TestBed.runInInjectionContext(() => (lista().canActivate![0] as () => unknown)());
 
         expect(result === true).toBe(allowed);
       }
@@ -1003,11 +1053,25 @@ describe('OperationsComponent: Operaciones logísticas', () => {
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({ providers: [...provideTestApp(), provideRouter([])] });
       signInAs(buildUser({ memberships: [] }), TestBed.inject(SessionStore));
-      expect(TestBed.runInInjectionContext(() => (operaciones().canActivate![0] as () => unknown)())).not.toBe(true);
+      expect(TestBed.runInInjectionContext(() => (lista().canActivate![0] as () => unknown)())).not.toBe(true);
     });
 
-    it('el ítem del menú «Operaciones logísticas» ya no es «Próximamente», mantiene su ruta y su permiso', () => {
-      const item = NAV_ITEMS.find((n) => n.label === 'Operaciones logísticas')!;
+    it('«Registrar viaje» es una ruta hija: miga «Viajes › Registrar viaje», cabe en pantalla (fit) y exige `imports:create`', async () => {
+      expect(operaciones().data).toEqual(jasmine.objectContaining({ breadcrumb: 'Viajes' }));
+      expect(registrar().data).toEqual(jasmine.objectContaining({ breadcrumb: 'Registrar viaje', fit: true }));
+      expect(await (registrar().loadComponent as () => Promise<unknown>)()).toBe(TripLogbookComponent);
+
+      for (const [role, allowed] of [['ORG_ADMIN', true], ['ORG_ANALYST', true], ['ORG_VIEWER', false]] as const) {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [...provideTestApp(), provideRouter([])] });
+        signInAs(buildUser({ memberships: [membership(ORG_ENVIA, [role])] }), TestBed.inject(SessionStore));
+
+        expect(TestBed.runInInjectionContext(() => (registrar().canActivate![0] as () => unknown)()) === true).toBe(allowed);
+      }
+    });
+
+    it('el ítem del menú «Viajes» ya no es «Próximamente», mantiene su ruta y su permiso', () => {
+      const item = NAV_ITEMS.find((n) => n.label === 'Viajes')!;
 
       expect(item.soon).toBeFalse();
       expect(item.path).toBe('/operaciones');

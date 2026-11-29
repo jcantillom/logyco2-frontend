@@ -1,3 +1,4 @@
+import { switchCompany } from '../../../testing/switch-company';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
@@ -132,7 +133,7 @@ describe('AuthFacade', () => {
     facade.login(credentials).subscribe();
     const context = TestBed.inject(OrganizationContext);
     const second = context.memberships()[1].organization.id;
-    context.select(second);
+    switchCompany(second);
     expect(context.activeOrganizationId()).toBe(second);
 
     facade.login(credentials).subscribe();

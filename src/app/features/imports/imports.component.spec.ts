@@ -87,6 +87,7 @@ describe('ImportsComponent: Cargar información', () => {
       expect(text('#step-upload-title')).toBe('2. Sube tus archivos');
       expect(text('[data-testid="step-template"] p')).toBe('Incluye instrucciones, listas desplegables y diccionario. El ID del viaje es obligatorio: debe ser estable (el mismo viaje lleva el mismo ID en cada carga) y único por viaje. Llénala y súbela en el paso 2.');
       expect(q('[data-testid="step-template"]')!.getAttribute('aria-labelledby')).toBe('step-template-title');
+      expect(text('[data-testid="pending-hint"]')).toBe('¿Tienes viajes pendientes? Descárgalos corregibles desde Viajes → Por completar.');
       expect(qa('.ico').every((i) => i.getAttribute('aria-hidden') === 'true')).toBeTrue();
     });
 
@@ -448,7 +449,7 @@ describe('ImportsComponent: Cargar información', () => {
       expect(qa('[data-testid="view-review"]')[0].getAttribute('aria-label')).toBe('Ver revisión de operaciones-marzo.xlsx');
     });
 
-    it('una carga lista muestra el porcentaje grande, la barra y «N calculables · M por completar»', () => {
+    it('una carga lista muestra el porcentaje grande, la barra y «N calculados · M por completar»', () => {
       open([importSummaryDto()]);
       const row = text('[data-testid="history-row"]');
 
@@ -457,7 +458,7 @@ describe('ImportsComponent: Cargar información', () => {
       expect(row).toContain('20 KB · 200 filas');
       expect(row).toContain('Lista');
       expect(text('[data-testid="row-pct"]')).toBe('85 %');
-      expect(text('.rsub')).toBe('170 calculables · 30 por completar');
+      expect(text('.rsub')).toBe('170 calculados · 30 por completar');
       expect(text('[data-testid="row-took"]')).toBe('Procesada en 1 min 55 s');
       expect(q('[data-testid="row-result"] [role="img"]')!.getAttribute('aria-label')).toBe('85 % de los viajes se pueden calcular');
       expect(q('.vchip')).toBeNull();
@@ -477,9 +478,58 @@ describe('ImportsComponent: Cargar información', () => {
     it('sin viajes pendientes no hay «Ver qué falta»', () => {
       open([importSummaryDto({ headline: { rows_read: 200, real_consumption: 150, estimated_consumption: 50, pending: 0 } })]);
 
-      expect(text('[data-testid="row-result"]')).toContain('200 calculables');
+      expect(text('[data-testid="row-result"]')).toContain('200 calculados');
       expect(text('[data-testid="row-pct"]')).toBe('100 %');
       expect(q('[data-testid="see-missing"]')).toBeNull();
+    });
+
+    describe('resultado real tras el cálculo (outcome)', () => {
+      const stale = { rows_read: 63_433, real_consumption: 0, estimated_consumption: 0, pending: 63_433 };  // la foto de la revisión: sin consumo en el archivo
+      const outcome = (o: object) => ({ calculated: 0, reference_estimated: 0, pending: 0, blocked: 0, held: 0, duplicate: 0, ...o });
+
+      it('rendimiento estimado: 56.206 de 63.162 viajes calculados (89 %), 6.956 por completar y 271 retenidos fuera del porcentaje', () => {
+        open([importSummaryDto({ headline: stale, outcome: outcome({ calculated: 56_206, reference_estimated: 56_206, pending: 6_956, duplicate: 271 }) })]);
+
+        expect(text('[data-testid="row-pct"]')).toBe('89 %');
+        expect(text('[data-testid="row-result"]')).toContain('56.206 calculados (estimados) · 6.956 por completar · 271 retenidos');
+        expect(text('[data-testid="see-missing"]')).toBe('6.956 por completar');
+      });
+
+      it('mixto: solo los de referencia técnica se señalan como estimados', () => {
+        open([importSummaryDto({ headline: stale, outcome: outcome({ calculated: 100, reference_estimated: 30, pending: 100 }) })]);
+
+        expect(text('[data-testid="row-pct"]')).toBe('50 %');
+        expect(text('[data-testid="row-estimated"]')).toBe('(30 estimados)');
+        expect(q('[data-testid="row-retained"]')).toBeNull();
+      });
+
+      it('sin ningún calculado: 0 % y todo por completar (los bloqueados cuentan como por completar)', () => {
+        open([importSummaryDto({ headline: stale, outcome: outcome({ pending: 8, blocked: 2 }) })]);
+
+        expect(text('[data-testid="row-pct"]')).toBe('0 %');
+        expect(text('[data-testid="see-missing"]')).toBe('10 por completar');
+      });
+
+      it('con retenidos y todo calculado: 100 %, sin «por completar» y los retenidos aparte', () => {
+        open([importSummaryDto({ headline: stale, outcome: outcome({ calculated: 40, held: 3, duplicate: 2 }) })]);
+
+        expect(text('[data-testid="row-pct"]')).toBe('100 %');
+        expect(q('[data-testid="see-missing"]')).toBeNull();
+        expect(text('[data-testid="row-retained"]')).toBe('5 retenidos');
+      });
+
+      it('parcial: 3 de 4 viajes dan 75 %', () => {
+        open([importSummaryDto({ headline: stale, outcome: outcome({ calculated: 3, pending: 1 }) })]);
+
+        expect(text('[data-testid="row-pct"]')).toBe('75 %');
+      });
+
+      it('sin viajes todavía (sin outcome) conserva la foto de la revisión', () => {
+        open([importSummaryDto({ headline: { rows_read: 10, real_consumption: 6, estimated_consumption: 2, pending: 2 } })]);
+
+        expect(text('[data-testid="row-pct"]')).toBe('80 %');
+        expect(text('[data-testid="row-result"]')).toContain('8 calculados · 2 por completar');
+      });
     });
 
     it('lee bien una carga de 3.400.000 filas: miles con punto, porcentajes y nada se desborda', () => {
@@ -488,7 +538,7 @@ describe('ImportsComponent: Cargar información', () => {
 
       expect(row).toContain('584 MB · 3.400.000 filas');
       expect(row).toContain('94 %');
-      expect(row).toContain('3.200.000 calculables · 200.000 por completar');
+      expect(row).toContain('3.200.000 calculados · 200.000 por completar');
       const result = q('[data-testid="row-result"]')!;
 
       expect(result.scrollWidth).toBeLessThanOrEqual(result.clientWidth + 1);
@@ -663,9 +713,10 @@ describe('ImportsComponent: Cargar información', () => {
 
   it('el CSS de la pantalla usa solo tokens de la plataforma: sin hexadecimales ni rgb()', () => {
     open();
-    const css = Array.from(document.querySelectorAll('style')).map((s) => (s.textContent ?? '').replace(/\[_ng(?:content|host)-[^\]]+\]/g, '').replace(/\s+/g, ' ')).filter((c) => c.includes('.drop') && c.includes('.route')).join('\n');
+    const css = Array.from(document.querySelectorAll('style')).map((s) => (s.textContent ?? '').replace(/\[_ng(?:content|host)-[^\]]+\]/g, '').replace(/\s+/g, ' ')).filter((c) => c.includes('.drop') || c.includes('.route')).join('\n');
 
     expect(css).toContain('.drop');
+    expect(css).toContain('.route');
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}(?![0-9a-zA-Z-])/);
     expect(css).not.toMatch(/rgb\(/);
     for (const m of css.matchAll(/color-mix\(in srgb, [^,]+ (\d+)%/g)) expect([14, 20, 40, 60, 80]).toContain(Number(m[1]));

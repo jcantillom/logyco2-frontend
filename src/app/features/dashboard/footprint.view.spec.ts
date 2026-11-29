@@ -26,7 +26,7 @@ describe('footprint.view', () => {
       expect(complete.partial).toBeFalse();
       expect(complete.hint).toBe(`${SENTENCE}.`);
       expect(complete.coverageHint).toBeNull();
-      expect(partial.hint).toContain('Resultado parcial: 12 de 18 viajes calculados');
+      expect(partial.hint).toContain('Resultado parcial: 12 de 18 viajes elegibles calculados');
       expect(partial.hint!.endsWith(`${SENTENCE}.`)).toBeTrue();
       expect(footprintView(withPeriods([], completeTotals()))!.hint).toBeNull();
       expect(footprintView(withPeriods([], footprintTotals()))!.hint).toBe(footprintView(withPeriods([], footprintTotals()))!.coverageHint);

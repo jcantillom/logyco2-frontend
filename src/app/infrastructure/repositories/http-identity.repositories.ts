@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, throwError } from 'rxjs';
-import { CurrentUser, LoginCredentials } from '../../domain/models/identity';
+import { CurrentUser, LoginCredentials, RefreshedSession } from '../../domain/models/identity';
 import {
   CommercialRelationship,
   OrganizationProfileChanges,
@@ -24,6 +24,7 @@ import {
   UserListFilter,
   UserUpdate,
 } from '../../domain/models/users';
+import { SessionRefreshRepository } from '../../domain/repositories/session-refresh.repository';
 import {
   AuthRepository,
   InvitationsRepository,
@@ -44,6 +45,7 @@ import {
   OrganizationDto,
   OrganizationRelationshipDto,
   OrganizationTypeDto,
+  RefreshSessionResponseDto,
   UserSummaryDto,
 } from '../dto/identity.dto';
 import { ApiClient } from '../http/api-client';
@@ -51,6 +53,7 @@ import {
   toAcceptedInvitation,
   toCreatedInvitation,
   toCurrentUser,
+  toRefreshedSession,
   toInvitation,
   toManagedUser,
   toMembershipRecord,
@@ -80,6 +83,16 @@ export class HttpAuthRepository extends AuthRepository {
 
   getCurrentUser(): Observable<CurrentUser> {
     return this.api.get<MeResponseDto>('/auth/me').pipe(map(toCurrentUser));
+  }
+}
+
+@Injectable()
+export class HttpSessionRefreshRepository extends SessionRefreshRepository {
+  private readonly api = inject(ApiClient);
+
+  refresh(): Observable<RefreshedSession> {
+    // Sin cuerpo: el refresh token viaja en su cookie HttpOnly (la aplicación nunca lo ve).
+    return this.api.post<RefreshSessionResponseDto>('/auth/refresh', null).pipe(map(toRefreshedSession));
   }
 }
 

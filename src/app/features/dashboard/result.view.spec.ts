@@ -46,8 +46,8 @@ describe('resultado del periodo (lógica pura)', () => {
     it('con datos: distancia al entero en km y carga en t, y la cobertura real en viajes', () => {
       const view = totalsView(counts({ distanceKm: 1_234_567.4, cargoTon: 48.26, rowsWithDistance: 3_300_000, rowsWithCargo: 1 }));
 
-      expect(view.distance).toEqual({ value: '1.234.567', unit: 'km', note: 'en 3.300.000 viajes con distancia', extra: null });
-      expect(view.cargo).toEqual({ value: '48,3', unit: 't', note: 'en 1 viaje con carga', extra: null });
+      expect(view.distance).toEqual({ value: '1.234.567', unit: 'km', note: 'en 3.300.000 viajes calculados con distancia', extra: null });
+      expect(view.cargo).toEqual({ value: '48,3', unit: 't', note: 'en 1 viaje calculado con carga', extra: null });
     });
 
     it('sin cargas completadas: «—» y «Sube un archivo para ver…»', () => {

@@ -27,6 +27,8 @@ export const toDataOriginShare = (dto: DataOriginShareDto | null | undefined): D
 export const toInventoryCoverage = (dto: InventoryCoverageDto | null | undefined): InventoryCoverage | null =>
   dto
     ? {
+        processedTrips: dto.processed_trips ?? null,
+        repeatedResolvedTrips: dto.repeated_resolved_trips ?? null,
         eligibleTrips: dto.eligible_trips ?? 0,
         calculatedTrips: dto.calculated_trips ?? 0,
         pendingTrips: dto.pending_trips ?? 0,

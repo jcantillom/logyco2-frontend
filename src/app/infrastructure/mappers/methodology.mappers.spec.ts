@@ -24,6 +24,9 @@ describe('methodology.mappers', () => {
     expect(toInventoryCoverage(inventoryCoverageDto())).toEqual(jasmine.objectContaining({ eligibleTrips: 18, coveragePct: 66.7, excluded: { heldTrips: 3, duplicateTrips: 1, voidedTrips: 0 } }));
     expect(toInventoryCoverage({ coverage_pct: null })?.coveragePct).toBeNull();
     expect(toInventoryCoverage({})?.kg.heldKgCo2).toBe(0);
+    // Filas procesadas y repetidos resueltos: opcionales (servidores anteriores no los envían: `null`, nunca 0 inventado).
+    expect(toInventoryCoverage(inventoryCoverageDto())).toEqual(jasmine.objectContaining({ processedTrips: 25, repeatedResolvedTrips: 7 }));
+    expect([toInventoryCoverage({})?.processedTrips, toInventoryCoverage({})?.repeatedResolvedTrips]).toEqual([null, null]);
     expect(toInventoryCoverage(undefined)).toBeNull();
   });
 

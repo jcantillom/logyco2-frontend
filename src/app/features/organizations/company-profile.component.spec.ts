@@ -2,6 +2,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { buildUser, membership, ORG_ENVIA } from '../../../testing/builders';
 import { provideTestApp, signInAs } from '../../../testing/providers';
+import { routes } from '../../app.routes';
 import { SessionStore } from '../../core/auth/session.store';
 import { CompanyProfileComponent } from './company-profile.component';
 
@@ -343,5 +344,88 @@ describe('CompanyProfileComponent: Datos de mi empresa', () => {
 
     expect(el().querySelector<HTMLDialogElement>('dialog')!.open).toBeTrue();
     expect(el().querySelector('[data-testid="company-logo"]')).toBeNull();
+  });
+
+  describe('claves internas, dirección y completitud', () => {
+    const complete = (over: Record<string, unknown> = {}) =>
+      org({ contact_email: 'info@envia.co', contact_phone: '(601) 123 45 67', address: 'Carrera 64 No. 67B – 35, Medellín, CO', city: 'Medellín', website: 'https://envia.co', ...over });
+
+    it('muestra solo el nombre del tipo, nunca su clave interna (SHIPPER / CARRIER)', () => {
+      render();
+      answerAll(complete({ types: [{ code: 'SHIPPER', name: 'Generador de carga' }, { code: 'CARRIER', name: 'Transportador' }] }));
+
+      const text = el().textContent!;
+      expect(text).toContain('Generador de carga');
+      expect(text).toContain('Transportador');
+      expect(text).not.toMatch(/SHIPPER|CARRIER/);
+    });
+
+    it('compone la dirección sin repetir la ciudad y con el país por su nombre', () => {
+      render();
+      answerAll(complete());
+
+      expect(el().textContent).toContain('Carrera 64 No. 67B – 35, Medellín, Colombia');
+      expect(el().textContent).not.toContain('Medellín, Medellín');
+      expect(el().textContent).not.toMatch(/, CO\b/);
+    });
+
+    it('con el perfil al 100 % oculta la barra y muestra la marca «Perfil completo»', () => {
+      render();
+      answerAll(complete());
+
+      expect(el().querySelector('[data-testid="profile-complete"]')!.textContent).toContain('Perfil completo');
+      expect(el().querySelector('[role=progressbar]')).toBeNull();
+      expect(el().querySelector('[data-testid="completeness"]')).toBeNull();
+    });
+
+    it('con el perfil incompleto conserva la barra y el detalle de lo que falta', () => {
+      render();
+      answerAll(org());
+
+      expect(el().querySelector('[data-testid="profile-complete"]')).toBeNull();
+      expect(el().querySelector('[role=progressbar]')).not.toBeNull();
+    });
+  });
+
+  describe('cabe en la ventana sin scroll (fit)', () => {
+    /** Alto útil de la zona de contenido del shell: ventana menos barra superior (64) y márgenes (30). */
+    const usable = (innerHeight: number): number => innerHeight - 94;
+    let frame: HTMLElement;
+
+    async function settle(height: number): Promise<void> {
+      frame = document.createElement('div');
+      frame.style.cssText = `position: fixed; left: 0; top: 0; width: 988px; height: ${height}px; overflow: hidden; display: flex; flex-direction: column;`;
+      document.body.appendChild(frame);
+      frame.appendChild(el());
+      for (let i = 0; i < 3; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        fixture.detectChanges();
+      }
+    }
+
+    afterEach(() => frame?.remove());
+
+    it('la ruta pide fit', () => {
+      const route = routes.flatMap((r) => r.children ?? []).find((r) => r.path === 'mi-empresa')!;
+
+      expect(route.data!['fit']).toBeTrue();
+    });
+
+    for (const innerHeight of [800]) {
+      it(`con perfil completo y 3 vinculadas cabe en ${innerHeight} px de alto`, async () => {
+        render();
+        answerAll(
+          org({ contact_email: 'info@envia.co', contact_phone: '(601) 123 45 67', address: 'Carrera 64 No. 67B – 35, Medellín, CO', city: 'Medellín', website: 'https://envia.co' }),
+          [1, 2, 3].map((n) => ({ id: `r${n}`, counterpart: { id: `c${n}`, name: `Empresa ${n}` }, role: 'PROVIDER', relationship_type: 'TRANSPORT_SERVICE', start_date: null, end_date: null, is_active: true })),
+        );
+        await settle(usable(innerHeight));
+
+        const bottom = Math.round(Math.max(...Array.from(frame.querySelectorAll('.col')).map((n) => n.getBoundingClientRect().bottom)) - frame.getBoundingClientRect().top);
+
+        console.info(`[fit ${innerHeight}px] mi-empresa: scrollHeight ${frame.scrollHeight} <= ${frame.clientHeight}; la última columna llega a ${bottom}`);
+        expect(frame.scrollHeight).toBeLessThanOrEqual(frame.clientHeight);
+        expect(bottom).toBeLessThanOrEqual(frame.clientHeight - (innerHeight === 800 ? 24 : 0), 'con holgura de 24 px a 800 px de alto');
+      });
+    }
   });
 });

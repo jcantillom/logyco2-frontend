@@ -3,7 +3,8 @@ import { ACCENT_CARD_STYLES } from '../../shared/ui/accent-card.styles';
 import { HEADER_CHIP_STYLES } from '../../shared/ui/icon-chip.styles';
 import { ROTATION_MS, createRotation } from '../../shared/ui/rotation';
 import { EmissionsFacade } from './emissions.facade';
-import { FACTOR_PILLS, factorValue, unitLabel } from './emissions.format';
+import { FACTOR_PILLS, factorValue } from './emissions.format';
+import { unitLabel } from '../../shared/ui/footprint.format';
 
 /** Cada cuánto cambia el combustible que muestra la tarjeta (milisegundos). */
 export const FACTOR_ROTATION_MS = ROTATION_MS;

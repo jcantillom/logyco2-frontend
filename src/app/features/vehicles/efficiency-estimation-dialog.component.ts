@@ -7,10 +7,10 @@ import {
   estimateErrorText,
   estimatePlanText,
   estimateResultText,
-  plural,
   remainingText,
   staleText,
 } from './vehicle-efficiency.view';
+import { plural } from '../../shared/ui/plural';
 
 /**
  * «Estimar rendimiento de pendientes»: la referencia técnica (UPME, teórica) para los vehículos con viajes pendientes y sin rendimiento. La vista
@@ -33,7 +33,7 @@ import {
       .warn { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--c-s2); font-size: 0.84rem; color: var(--c-text2); }
       .counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
       .counts div { display: grid; gap: 1px; padding: 6px 10px; border: 1px solid var(--c-bd); border-radius: 10px; background: var(--c-sf); }
-      .counts dt { font-size: 0.72rem; color: var(--c-mu); }
+      .counts dt { font-size: 0.75rem; color: var(--c-mu); }
       .counts dd { margin: 0; font-size: 1.05rem; font-weight: 750; color: var(--c-head); font-variant-numeric: tabular-nums; }
       .plan { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--c-ok-soft); font-size: 0.86rem; font-weight: 650; color: var(--c-head); }
       .busy { display: grid; gap: 6px; font-size: 0.84rem; color: var(--c-text2); }

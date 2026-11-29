@@ -4,8 +4,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { OrganizationContext } from '../../core/org/organization-context';
 import { NotificationItem, NotificationKind } from '../../domain/models/notifications';
-import { NotificationsFacade } from '../../features/notifications/notifications.facade';
-import { relativeTime } from '../../features/notifications/relative-time';
+import { NotificationsFacade } from '../../core/notifications/notifications.facade';
+import { formatCount } from '../ui/number-format';
+import { noticeParts, noticeTitle } from '../ui/notice-text';
+import { relativeTime } from '../ui/relative-time';
 
 export interface BellAlert {
   readonly label: string;
@@ -23,14 +25,20 @@ const DUPLICATES_ICON = 'M8 8h11v11H8zM5 16V5h11';
 
 /** Trazo del ícono de un aviso de viajes compartidos: dos flechas en sentidos opuestos (viewBox 24, sin relleno). */
 const EFFICIENCY_ICON = 'M4 20V4M4 20h16M8 15l3-4 3 2 5-6';
+/** Trazo del ícono de viajes por completar: un reloj (viewBox 24, sin relleno). */
+const PENDING_ICON = 'M12 7v5l3 2M12 3a9 9 0 1 0 .01 0';
 const SHARED_ICON = 'M4 8h14l-3-3M20 16H6l3 3';
 
-/** Ruta de la bandeja de Calidad de datos, adonde lleva un aviso de posibles duplicados. */
-export const QUALITY_PATH = '/calidad';
+/** Viajes de Operaciones logísticas, adonde lleva el aviso de viajes por completar. */
+const OPERATIONS_PATH = '/operaciones';
 
-/** Parámetro y valor con los que un aviso de viajes compartidos abre la pestaña «Operaciones compartidas» de Calidad de datos. */
-export const QUALITY_TAB_PARAM = 'tab';
-export const SHARED_OPERATIONS_TAB = 'compartidas';
+/** Cargas, adonde lleva un aviso de posibles duplicados (abre la revisión de los viajes por confirmar). */
+export const HELD_DUPLICATES_PATH = '/cargas';
+export const HELD_DUPLICATES_QUERY = { revisar: 'duplicados' } as const;
+
+/** Mi empresa › Empresas vinculadas, adonde lleva un aviso de viajes compartidos (ahí se deciden las operaciones compartidas). */
+export const SHARED_OPERATIONS_PATH = '/mi-empresa';
+export const SHARED_OPERATIONS_QUERY = { tab: 'links', sub: 'compartidas' } as const;
 
 /** Ruta y parámetro con los que un aviso de vehículos abre la revisión de su carga. */
 export const IMPORT_REVIEW_PATH = '/cargas';
@@ -87,6 +95,7 @@ type BellTab = 'notices' | 'pending';
       .ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
       .notif .txt strong { display: flex; align-items: center; gap: 6px; }
       .notif .txt span { font-size: 0.78rem; color: var(--c-text2); line-height: 1.35; }
+      .notif .txt .body { overflow-wrap: anywhere; }
       .notif .txt .when { color: var(--c-mu); font-size: 0.7rem; }
       .dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--c-primary); }
       .notif.read strong { font-weight: 600; color: var(--c-text2); }
@@ -111,7 +120,7 @@ type BellTab = 'notices' | 'pending';
               Avisos @if (facade.unreadCount() > 0) { <span class="n" data-testid="tab-notices-count">{{ facade.unreadCount() }}</span> }
             </button>
             <button type="button" role="tab" class="tab" id="bell-tab-pending" aria-controls="bell-tabpanel" data-testid="tab-pending" [attr.aria-selected]="tab() === 'pending'" [attr.tabindex]="tab() === 'pending' ? 0 : -1" (click)="tab.set('pending')" (keydown)="onTabKey($event)">
-              Pendientes @if (pending() > 0) { <span class="n" data-testid="tab-pending-count">{{ pending() }}</span> }
+              Pendientes @if (pending() > 0) { <span class="n" data-testid="tab-pending-count">{{ count(pending()) }}</span> }
             </button>
           </div>
           <div id="bell-tabpanel" role="tabpanel" [attr.aria-labelledby]="'bell-tab-' + tab()">
@@ -130,8 +139,8 @@ type BellTab = 'notices' | 'pending';
                           <button type="button" class="notif" [class.read]="item.readAt !== null" data-testid="notification" (click)="openNotification(item)">
                             <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="iconFor(item.kind)" /></svg></span>
                             <span class="txt">
-                              <strong>@if (item.readAt === null) { <i class="dot" data-testid="unread-dot" role="img" aria-label="Sin leer"></i> }{{ item.title }}</strong>
-                              <span>{{ item.body }}</span>
+                              <strong>@if (item.readAt === null) { <i class="dot" data-testid="unread-dot" role="img" aria-label="Sin leer"></i> }{{ title(item.title) }}</strong>
+                              <span class="body">@for (part of parts(item.body); track $index) { <span [attr.title]="part.full ?? null">{{ part.text }}</span> }</span>
                               <span class="when">{{ time(item.createdAt) }}</span>
                             </span>
                           </button>
@@ -155,7 +164,7 @@ type BellTab = 'notices' | 'pending';
                     <li>
                       <a [routerLink]="item.path" [queryParams]="item.query" (click)="open.set(false)">
                         <span class="txt"><strong>{{ item.label }}</strong><span>{{ item.hint }}</span></span>
-                        <span class="num">{{ item.count }}</span>
+                        <span class="num">{{ count(item.count) }}</span>
                       </a>
                     </li>
                   }
@@ -166,13 +175,13 @@ type BellTab = 'notices' | 'pending';
         </div>
       }
     } @else {
-      <button type="button" class="bell" aria-haspopup="true" [attr.aria-expanded]="open()" aria-controls="bell-panel" [attr.aria-label]="pending() ? 'Acciones pendientes: ' + pending() : 'Sin acciones pendientes'" data-testid="bell" (click)="open.set(!open())">
+      <button type="button" class="bell" aria-haspopup="true" [attr.aria-expanded]="open()" aria-controls="bell-panel" [attr.aria-label]="pending() ? 'Acciones pendientes: ' + count(pending()) : 'Sin acciones pendientes'" data-testid="bell" (click)="open.set(!open())">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0" /></svg>
-        @if (pending() > 0) { <span class="count">{{ pending() }}</span> }
+        @if (pending() > 0) { <span class="count">{{ count(pending()) }}</span> }
       </button>
       @if (open()) {
         <div class="panel" id="bell-panel" role="region" aria-label="Acciones pendientes" data-testid="bell-panel">
-          <header><strong>Acciones pendientes</strong>@if (pending() > 0) { <span class="n">{{ pending() }}</span> }</header>
+          <header><strong>Acciones pendientes</strong>@if (pending() > 0) { <span class="n">{{ count(pending()) }}</span> }</header>
           @if (alerts().length === 0) {
             <p class="all-clear" data-testid="bell-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6" /></svg>Todo al día. No hay acciones pendientes.</p>
           } @else {
@@ -181,7 +190,7 @@ type BellTab = 'notices' | 'pending';
                 <li>
                   <a [routerLink]="item.path" [queryParams]="item.query" (click)="open.set(false)">
                     <span class="txt"><strong>{{ item.label }}</strong><span>{{ item.hint }}</span></span>
-                    <span class="num">{{ item.count }}</span>
+                    <span class="num">{{ count(item.count) }}</span>
                   </a>
                 </li>
               }
@@ -205,15 +214,18 @@ export class ActionsBellComponent {
   readonly withNotifications = input(false);
   protected readonly open = signal(false);
   protected readonly tab = signal<BellTab>('notices');
-  protected readonly iconFor = (kind: NotificationKind): string => (kind === 'POSSIBLE_DUPLICATES' ? DUPLICATES_ICON : kind === 'SHARED_OPERATIONS' ? SHARED_ICON : kind === 'EFFICIENCY_ESTIMATED' ? EFFICIENCY_ICON : VEHICLE_ICON);
+  protected readonly iconFor = (kind: NotificationKind): string => (kind === 'POSSIBLE_DUPLICATES' ? DUPLICATES_ICON : kind === 'SHARED_OPERATIONS' ? SHARED_ICON : kind === 'EFFICIENCY_ESTIMATED' ? EFFICIENCY_ICON : kind === 'PENDING_TRIPS' ? PENDING_ICON : VEHICLE_ICON);
   protected readonly maxVisible = MAX_VISIBLE_NOTICES;
   protected readonly time = relativeTime;
+  protected readonly count = formatCount;
+  protected readonly title = noticeTitle;
+  protected readonly parts = noticeParts;
 
   protected readonly total = computed(() => this.pending() + this.facade.unreadCount());
   protected readonly label = computed(() => {
     const unread = this.facade.unreadCount();
     const pending = this.pending();
-    const parts = [unread > 0 ? `${unread} ${unread === 1 ? 'aviso sin leer' : 'avisos sin leer'}` : '', pending > 0 ? `${pending} ${pending === 1 ? 'acción pendiente' : 'acciones pendientes'}` : ''].filter(Boolean);
+    const parts = [unread > 0 ? `${formatCount(unread)} ${unread === 1 ? 'aviso sin leer' : 'avisos sin leer'}` : '', pending > 0 ? `${formatCount(pending)} ${pending === 1 ? 'acción pendiente' : 'acciones pendientes'}` : ''].filter(Boolean);
 
     return parts.length ? `Notificaciones: ${parts.join(', ')}` : 'Sin notificaciones';
   });
@@ -273,16 +285,23 @@ export class ActionsBellComponent {
   }
 
   /**
-   * Marca como leído y abre el lugar del aviso: la revisión de su carga (vehículos), la bandeja de Calidad de datos (posibles duplicados) o su pestaña «Operaciones compartidas» (viajes compartidos).
+   * Marca como leído y abre el lugar del aviso: la revisión de su carga (vehículos), Cargas (posibles duplicados por confirmar) o Mi empresa › Empresas vinculadas (viajes compartidos).
    * Si marcarlo falla igual se navega, la lectura se reintenta al reabrir.
    */
   protected openNotification(item: NotificationItem): void {
     const go = (): void => {
       this.open.set(false);
 
+      // Viajes por completar: la pestaña «Por completar» de Viajes.
+      if (item.kind === 'PENDING_TRIPS') {
+        void this.router.navigate([OPERATIONS_PATH], { queryParams: { view: item.payload.view } });
+
+        return;
+      }
+
       // Un aviso de un viaje registrado a mano nunca apunta a una carga: «Registros manuales» no existe en «Cargas».
-      if (item.kind === 'POSSIBLE_DUPLICATES' || item.payload.importKind === 'MANUAL') void this.router.navigate([QUALITY_PATH]);
-      else if (item.kind === 'SHARED_OPERATIONS') void this.router.navigate([QUALITY_PATH], { queryParams: { [QUALITY_TAB_PARAM]: SHARED_OPERATIONS_TAB } });
+      if (item.kind === 'POSSIBLE_DUPLICATES' || item.payload.importKind === 'MANUAL') void this.router.navigate([HELD_DUPLICATES_PATH], { queryParams: HELD_DUPLICATES_QUERY });
+      else if (item.kind === 'SHARED_OPERATIONS') void this.router.navigate([SHARED_OPERATIONS_PATH], { queryParams: SHARED_OPERATIONS_QUERY });
       else void this.router.navigate([IMPORT_REVIEW_PATH], { queryParams: { [IMPORT_QUERY_PARAM]: item.payload.importId } });
     };
 

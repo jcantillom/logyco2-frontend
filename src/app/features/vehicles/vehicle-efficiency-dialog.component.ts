@@ -67,7 +67,7 @@ const today = (): string => new Date().toLocaleDateString('en-CA');
       .bd { display: grid; gap: 12px; padding: 14px 20px; }
       dl.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 16px; margin: 0; }
       dl.facts div { min-width: 0; }
-      dl.facts dt { font-size: 0.74rem; color: var(--c-mu); }
+      dl.facts dt { font-size: 0.75rem; color: var(--c-mu); }
       dl.facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 1px 0 0; font-weight: 650; color: var(--c-head); overflow-wrap: anywhere; }
       dl.facts dd small { font-weight: 400; font-size: 0.78rem; color: var(--c-mu); }
       .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; }
@@ -75,7 +75,7 @@ const today = (): string => new Date().toLocaleDateString('en-CA');
       .f { display: grid; gap: 3px; align-content: start; min-width: 0; }
       .f label { font-size: 0.8rem; font-weight: 600; color: var(--c-head); }
       .f .input { min-height: 36px; padding-block: 4px; }
-      .f small { font-size: 0.72rem; color: var(--c-mu); }
+      .f small { font-size: 0.75rem; color: var(--c-mu); }
       .f small.bad { color: var(--c-danger); font-weight: 600; }
       .ref { display: grid; gap: 4px; padding: 8px 12px; border: 1px solid var(--c-bd); border-radius: 10px; background: var(--c-s2); font-size: 0.82rem; color: var(--c-text2); }
       .ref p { margin: 0; }

@@ -1,16 +1,19 @@
+const MONEY = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
+const NUMBER = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
+
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'] as const;
 
 /** Precios en pesos con «$» y sin decimales. */
 export function formatMoney(value: number): string {
-  return `$ ${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 }).format(value)}`;
+  return `$ ${MONEY.format(value)}`;
 }
 export function formatNumber(value: number | null): string {
-  return value === null ? '—' : new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(value);
+  return value === null ? '—' : NUMBER.format(value);
 }
 export function formatPct(value: number | null): string {
   if (value === null) return '—';
 
-  return `${value > 0 ? '↑ +' : value < 0 ? '↓ ' : ''}${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(value)}%`;
+  return `${value > 0 ? '↑ +' : value < 0 ? '↓ ' : ''}${NUMBER.format(value)}%`;
 }
 export function formatMonth(date: Date | null): string {
   return date ? date.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }) : '—';

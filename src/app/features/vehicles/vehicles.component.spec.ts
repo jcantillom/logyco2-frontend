@@ -9,6 +9,8 @@ import { pagedBody, summaryDto, vehicleDetailDto, vehicleDto, VEHICLES_ORG_URL }
 import { SessionStore } from '../../core/auth/session.store';
 import { VehicleDto } from '../../infrastructure/dto/vehicles.dto';
 import { catalogDto } from '../emissions/emissions.fixtures';
+import { routes } from '../../app.routes';
+import { ROW_HEIGHT, rowsFor } from './vehicle-inventory.fit';
 import { VehiclesComponent } from './vehicles.component';
 
 const EMISSIONS = 'http://api.test/api/v1/emissions';
@@ -17,6 +19,9 @@ const EMISSIONS = 'http://api.test/api/v1/emissions';
 const componentCss = (): string[] => Array.from(document.querySelectorAll('style')).map((s) => (s.textContent ?? '').replace(/\[_ng(?:content|host)-[^\]]+\]/g, '').replace(/\s+/g, ' '));
 /** El evento `close` de un `<dialog>` llega en una tarea posterior a `close()`. */
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 25));
+
+/** `n` vehículos distintos (placa y id únicos). */
+const many = (n: number, over: Partial<VehicleDto> = {}): VehicleDto[] => Array.from({ length: n }, (_, i) => vehicleDto({ id: `veh-${i}`, plate: `AAA${String(i).padStart(3, '0')}`, plate_original: `AAA${String(i).padStart(3, '0')}`, ...over }));
 
 describe('VehiclesComponent: Mis vehículos', () => {
   let fixture: ComponentFixture<VehiclesComponent>;
@@ -107,7 +112,8 @@ describe('VehiclesComponent: Mis vehículos', () => {
     expect(rows[0].textContent).toContain('Diésel');
     expect(rows[0].textContent).toContain('2018');
     expect(rows[0].textContent).toContain('Activo');
-    expect(rows[1].textContent).toContain('No reconocida');
+    expect(rows[1].textContent).toContain('Sin configuración reconocida');
+    expect(rows[1].querySelector('[data-testid="config-unrecognized"]')!.getAttribute('title')).toBe('Sin configuración reconocida: complétala en la ficha.');
     expect(rows[1].textContent).toContain('Gas natural');
     expect(rows[1].textContent).not.toContain('Como llegó');
     const detail = rows[0].querySelector('[data-testid="view-detail"]')!;
@@ -361,11 +367,11 @@ describe('VehiclesComponent: Mis vehículos', () => {
     http.expectOne('http://api.test/api/v1/organizations/33333333-3333-4333-8333-333333333333/vehicles/summary');
   });
 
-  it('en pantallas de menos de 768 px la tabla pasa a tarjetas', () => {
+  it('en un contenedor de menos de 720 px la tabla pasa a tarjetas (consulta de contenedor, no de ventana)', () => {
     init();
     const css = componentCss().find((c) => c.includes('.kpi') && c.includes('.tbl'))!;
 
-    expect(css).toMatch(/@media \(max-width: 768px\) \{.*\.tbl thead \{ display: none; \}/);
+    expect(css).toMatch(/@container \(max-width: 720px\) \{.*\.tbl thead \{ display: none; \}/);
   });
 
   it('el CSS (página, detalle y formulario) usa solo tokens de la plataforma: sin hexadecimales y con tintes al 14 % (relleno del icono) o al 20/40/60/80 %', () => {
@@ -644,6 +650,109 @@ describe('VehiclesComponent: Mis vehículos', () => {
     const rows = Array.from(el().querySelectorAll('[data-testid="vehicle-table"] tbody tr'));
     expect(rows[0].querySelector('[data-testid="source-import"]')!.textContent!.trim()).toBe('Origen: Excel');
     expect(rows[1].querySelector('[data-testid="source-import"]')).toBeNull();
+  });
+
+  describe('números es-CO, tipos legibles y filas constantes', () => {
+
+    it('los contadores, el resumen de la lista y el paginador usan el formato es-CO («1.926»)', () => {
+      render();
+      http.expectOne(`${VEHICLES_ORG_URL}/vehicles/summary`).flush({ data: { registered: 1926, inactive: 1000 } });
+      listRequest().flush(pagedBody(many(10), 1926));
+      http.expectOne(`${EMISSIONS}/vehicles`).flush({ data: catalogDto() });
+      fixture.detectChanges();
+
+      const tiles = Array.from(el().querySelectorAll('[data-testid="vehicle-tiles"] .kpi')).map((t) => t.textContent!.replace(/\s+/g, ' ').trim());
+      expect(tiles).toEqual(['Registrados1.926', 'Inactivos1.000']);
+      expect(text('[data-testid="results-live"]')).toBe('1.926 vehículos');
+      expect(text('app-pagination')).toContain('Página 1 de 193 · 1.926 registros');
+      expect(el().textContent).not.toMatch(/\b1926\b/);
+    });
+
+    it('el tipo en MAYÚSCULAS sin configuración reconocida se muestra en minúsculas con tildes; con configuración conocida, el nombre del catálogo', () => {
+      init([
+        vehicleDto({ configuration_code: 'ZZ9', configuration_recognized: false, vehicle_type: 'TRACTOCAMION DE DOS EJES CON SEMIRREMOLQUE DE DOS EJES' }),
+        vehicleDto({ id: 'veh-2', plate: 'XYZ987', configuration_code: null, configuration_recognized: false, vehicle_type: 'CAMIONETA' }),
+        vehicleDto({ id: 'veh-3', plate: 'JJJ111' }),
+      ]);
+
+      const types = Array.from(el().querySelectorAll('tbody tr td[data-l="Tipo"]')).map((td) => td.textContent!.trim());
+      expect(types).toEqual(['Tractocamión de dos ejes con semirremolque de dos ejes', 'Camioneta', 'Camión rígido de dos ejes (uno delantero y uno trasero)']);
+      expect(el().querySelector('td[data-l="Tipo"] .tx2')!.getAttribute('title')).toBe(types[0]);
+    });
+
+    it('el rendimiento en la lista lleva a lo sumo 2 decimales y el valor completo queda en el título', () => {
+      init([vehicleDto({ efficiency: { value: '6.912345', unit: 'km/gal', origin: 'DECLARED', basis: 'THEORETICAL', source_kind: 'MANUAL', measured_on: null, declared_at: '2026-11-20T15:00:00Z' } })]);
+
+      const value = el().querySelector('[data-testid="efficiency-cell"] .nw')!;
+      expect(value.textContent!.trim()).toBe('6,91 km/gal');
+      expect(value.getAttribute('title')).toBe('6,9123 km/gal');
+    });
+
+    it('la lista tiene el paginador siempre visible, también con una sola página', () => {
+      init([vehicleDto()]);
+
+      expect(text('app-pagination')).toContain('Página 1 de 1 · 1 registros');
+    });
+  });
+
+  describe('cabe en la ventana sin scroll (fit)', () => {
+    /** Alto útil de la zona de contenido del shell: ventana menos barra superior (64) y márgenes (30). */
+    const usable = (innerHeight: number): number => innerHeight - 94;
+    let frame: HTMLElement;
+
+    /** Aloja la pantalla en un `<main>` como el del shell en modo fit: alto fijo, relleno inferior de 16 px y scroll propio. */
+    function renderFramed(height: number): void {
+      TestBed.configureTestingModule({ imports: [VehiclesComponent], providers: provideTestApp() });
+      signInAs(buildUser({ memberships: [membership(ORG_ENVIA, ['ORG_ADMIN'])] }), TestBed.inject(SessionStore));
+      http = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(VehiclesComponent);
+      frame = document.createElement('main');
+      frame.style.cssText = `position: fixed; left: 0; top: 0; width: 1100px; height: ${height}px; box-sizing: border-box; padding: 14px 28px 16px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto;`;
+      document.body.appendChild(frame);
+      frame.appendChild(el());
+      fixture.detectChanges();
+    }
+
+    const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 60));
+
+    afterEach(() => frame?.remove());
+
+    it('la ruta pide fit', () => {
+      const route = routes.flatMap((r) => r.children ?? []).find((r) => r.path === 'vehiculos' && r.data?.['breadcrumb'] === 'Mis vehículos')!;
+
+      expect(route.data!['fit']).toBeTrue();
+    });
+
+    for (const innerHeight of [800, 900]) {
+      it(`a ${innerHeight} px de alto: filas de alto constante, paginador visible y sin scroll de página`, async () => {
+        renderFramed(usable(innerHeight));
+        await pause();
+        http.expectOne(`${VEHICLES_ORG_URL}/vehicles/summary`).flush({ data: { registered: 1926, inactive: 0 } });
+        fixture.detectChanges();
+        await pause();
+
+        // Con las tarjetas ya cargadas, la pantalla pide solo las filas que caben.
+        const expected = rowsFor(frame.clientHeight - 16 - (el().querySelector('.anchor')!.getBoundingClientRect().top - frame.getBoundingClientRect().top));
+        const reload = http.match((r) => r.url === `${VEHICLES_ORG_URL}/vehicles`).filter((r) => !r.cancelled).pop();
+        expect(reload).withContext('pide la lista con el tamaño medido').toBeDefined();
+        expect(reload!.request.params.get('page_size')).toBe(String(expected));
+        http.expectOne(`${EMISSIONS}/vehicles`).flush({ data: catalogDto() });
+        reload!.flush(pagedBody(many(expected, { vehicle_type: 'TRACTOCAMION DE DOS EJES CON SEMIRREMOLQUE DE DOS EJES MUY LARGO PARA PROBAR EL RECORTE DE LA CELDA', configuration_code: 'ZZ9', configuration_recognized: false }), 1926, expected));
+        fixture.detectChanges();
+        await pause();
+
+        const rows = Array.from(el().querySelectorAll('tbody tr'));
+        const top = frame.getBoundingClientRect().top;
+        const pagerBottom = el().querySelector('app-pagination')!.getBoundingClientRect().bottom - top;
+        console.info(`[fit ${innerHeight}px] vehículos: ${rows.length} filas de ${ROW_HEIGHT} px; scrollHeight ${frame.scrollHeight} <= ${frame.clientHeight}; paginador termina en ${Math.round(pagerBottom)}`);
+        expect(rows.length).toBe(expected);
+        expect(new Set(rows.map((r) => Math.round(r.getBoundingClientRect().height))).size).withContext('todas las filas miden lo mismo').toBe(1);
+        expect(Math.round(rows[0].getBoundingClientRect().height)).toBe(ROW_HEIGHT);
+        expect(frame.scrollHeight).toBeLessThanOrEqual(frame.clientHeight);
+        expect(pagerBottom).toBeLessThanOrEqual(frame.clientHeight - 16);
+        expect(text('app-pagination')).toContain(`registros`);
+      });
+    }
   });
 });
 

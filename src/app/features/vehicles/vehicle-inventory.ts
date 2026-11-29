@@ -18,4 +18,6 @@ export interface VehicleInventory {
   loadList(options?: { filter?: VehicleFilter; page?: number }): void;
   loadDetail(vehicleId: string): void;
   loadCatalog(): void;
+  /** Opcional: solo la pantalla de la empresa ajusta las filas por página al alto disponible. */
+  setPageSize?(size: number): void;
 }

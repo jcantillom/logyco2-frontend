@@ -8,9 +8,9 @@ import { NOTIFICATIONS_URL, notificationDto } from '../../../testing/notificatio
 import { provideTestApp, signInAs } from '../../../testing/providers';
 import { pagedBody } from '../../../testing/vehicles';
 import { SessionStore } from '../../core/auth/session.store';
-import { OrganizationContext } from '../../core/org/organization-context';
-import { NotificationsFacade } from '../../features/notifications/notifications.facade';
+import { NotificationsFacade } from '../../core/notifications/notifications.facade';
 import { ActionsBellComponent, BellAlert } from './actions-bell.component';
+import { switchCompany } from '../../../testing/switch-company';
 
 @Component({ imports: [ActionsBellComponent], template: '<app-actions-bell [alerts]="alerts" [pending]="pending" [withNotifications]="withNotifications" />' })
 class HostComponent {
@@ -70,7 +70,7 @@ describe('ActionsBellComponent: acciones pendientes', () => {
   it('sin avisos activos no inicia ni consulta nada de avisos, ni siquiera al cambiar de empresa', () => {
     const http = TestBed.inject(HttpTestingController);
     signInAs(buildUser({ memberships: [membership(ORG_ENVIA, ['ORG_ADMIN']), membership(ORG_COORDINADORA, ['ORG_ADMIN'])] }), TestBed.inject(SessionStore));
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
     fixture.detectChanges();
 
     http.expectNone((r) => r.url.includes('/notifications'));
@@ -219,6 +219,46 @@ describe('ActionsBellComponent: campana unificada con avisos', () => {
     expect(qa('[data-testid="notification"]').length).toBe(1);
   });
 
+  it('formatea los números del aviso con separador de miles, escribe «Estimado» y acorta el nombre del archivo con el completo en el title', () => {
+    render(1, 0);
+    const file = 'carga_flota_abril_2025_version_final_corregida.xlsx';
+    openPanel(
+      [
+        notificationDto({
+          title: 'Viajes con rendimiento ESTIMADO',
+          body: `De ${'56127'} viajes de ${file}, 1926 vehículos quedaron como ESTIMADO. Quedan 12 pendientes.`,
+          kind: 'EFFICIENCY_ESTIMATED',
+          payload: { import_id: 'imp-1', estimated_trips: 56127, pending_trips: 12 },
+        }),
+      ],
+      1,
+      1,
+    );
+
+    expect(text('[data-testid="notification"] strong')).toBe('Viajes con rendimiento estimado');
+    expect(text('[data-testid="notification"] .body')).toContain('De 56.127 viajes de carga_flota_');
+    expect(text('[data-testid="notification"] .body')).toContain('1.926 vehículos quedaron como estimado. Quedan 12 pendientes.');
+    expect(text('[data-testid="notification"] .body')).not.toContain(file);
+
+    const named = q('[data-testid="notification"] .body [title]')!;
+
+    expect(named.getAttribute('title')).toBe(file);
+    expect(named.textContent!.length).toBeLessThanOrEqual(28);
+    expect(named.textContent).toContain('…');
+  });
+
+  it('las cantidades de la pestaña «Pendientes» y de la insignia también salen con separador de miles', () => {
+    render(0, 56127);
+    q<HTMLButtonElement>('[data-testid="bell"]')!.click();
+    fixture.detectChanges();
+    http.expectOne(`${NOTIFICATIONS_URL}/unread-count`).flush({ data: { count: 0 } });
+    listRequest().flush(pagedBody([], 0, 20));
+    fixture.detectChanges();
+
+    expect(text('[data-testid="tab-pending-count"]')).toBe('56.127');
+    expect(text('[data-testid="bell-count"]')).toBe('99+');
+  });
+
   it('sin scroll interno: muestra los 5 más recientes y resume el resto; «Marcar todas» marca todos', () => {
     render(8, 0);
     const items = Array.from({ length: 8 }, (_, i) => notificationDto({ id: `n-${i + 1}`, title: `Aviso ${i + 1}` }));
@@ -259,7 +299,7 @@ describe('ActionsBellComponent: campana unificada con avisos', () => {
     expect(text('[data-testid="bell-count"]')).toBe('4');
   });
 
-  it('un aviso POSSIBLE_DUPLICATES muestra el texto del servidor con su ícono propio, lo marca leído y abre /calidad (no la revisión de la carga)', () => {
+  it('un aviso POSSIBLE_DUPLICATES muestra el texto del servidor con su ícono propio, lo marca leído y abre la revisión de viajes por confirmar en Cargas (no la revisión de la carga)', () => {
     render();
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     const body = 'Se encontraron 12 operaciones que podrían estar repetidas. Revísalas antes de incorporarlas al cálculo de emisiones. Archivo: «x».';
@@ -274,11 +314,11 @@ describe('ActionsBellComponent: campana unificada con avisos', () => {
     http.expectOne({ method: 'POST', url: `${NOTIFICATIONS_URL}/n-9/read` }).flush({ data: {} });
     fixture.detectChanges();
 
-    expect(navigate).toHaveBeenCalledOnceWith(['/calidad']);
+    expect(navigate).toHaveBeenCalledOnceWith(['/cargas'], { queryParams: { revisar: 'duplicados' } });
     expect(q('[data-testid="bell-panel"]')).toBeNull();
   });
 
-  it('un aviso de un viaje registrado a mano (import_kind MANUAL) abre /calidad y nunca /cargas', () => {
+  it('un aviso de un viaje registrado a mano (import_kind MANUAL) abre la revisión de viajes por confirmar en Cargas (no la revisión de una carga de archivo)', () => {
     render();
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
 
@@ -288,10 +328,10 @@ describe('ActionsBellComponent: campana unificada con avisos', () => {
     http.expectOne({ method: 'POST', url: `${NOTIFICATIONS_URL}/n-7/read` }).flush({ data: {} });
     fixture.detectChanges();
 
-    expect(navigate).toHaveBeenCalledOnceWith(['/calidad']);
+    expect(navigate).toHaveBeenCalledOnceWith(['/cargas'], { queryParams: { revisar: 'duplicados' } });
   });
 
-  it('un aviso SHARED_OPERATIONS muestra el texto agrupado del servidor con su ícono propio, lo marca leído y abre /calidad en la pestaña de operaciones compartidas', () => {
+  it('un aviso SHARED_OPERATIONS muestra el texto agrupado del servidor con su ícono propio, lo marca leído y abre Mi empresa › Empresas vinculadas en la pestaña de operaciones compartidas', () => {
     render();
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     const body = 'Se identificaron 12 posibles viajes compartidos con una empresa vinculada. Revísalos antes de incorporarlos a un consolidado.';
@@ -306,7 +346,26 @@ describe('ActionsBellComponent: campana unificada con avisos', () => {
     http.expectOne({ method: 'POST', url: `${NOTIFICATIONS_URL}/n-8/read` }).flush({ data: {} });
     fixture.detectChanges();
 
-    expect(navigate).toHaveBeenCalledOnceWith(['/calidad'], { queryParams: { tab: 'compartidas' } });
+    expect(navigate).toHaveBeenCalledOnceWith(['/mi-empresa'], { queryParams: { tab: 'links', sub: 'compartidas' } });
+    expect(q('[data-testid="bell-panel"]')).toBeNull();
+  });
+
+  it('un aviso PENDING_TRIPS muestra «Viajes por completar» con el texto del servidor, ícono propio, lo marca leído y abre Viajes en la pestaña «Por completar»', () => {
+    render();
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const body = 'Tiene 12 viajes pendientes desde hace más de 3 días';
+
+    openPanel([notificationDto({ id: 'n-9', kind: 'PENDING_TRIPS', title: 'Viajes por completar', body, payload: { pending_trips: 12, days: 3, view: 'pending' } })], 1, 1);
+
+    expect(text('[data-testid="notification"] strong')).toBe('Viajes por completar');
+    expect(text('[data-testid="notification"] .txt > span:not(.when)')).toBe(body);
+    expect(q('[data-testid="notification"] .ico path')!.getAttribute('d')).not.toBe(q('.bell path')!.getAttribute('d'));
+
+    q('[data-testid="notification"]')!.click();
+    http.expectOne({ method: 'POST', url: `${NOTIFICATIONS_URL}/n-9/read` }).flush({ data: {} });
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledOnceWith(['/operaciones'], { queryParams: { view: 'pending' } });
     expect(q('[data-testid="bell-panel"]')).toBeNull();
   });
 
@@ -363,7 +422,7 @@ describe('ActionsBellComponent: campana unificada con avisos', () => {
     render();
     openPanel();
 
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
     fixture.detectChanges();
 
     http.expectOne(`http://api.test/api/v1/organizations/${ORG_COORDINADORA.id}/notifications/unread-count`).flush({ data: { count: 7 } });

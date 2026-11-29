@@ -8,6 +8,7 @@ import { SessionStore } from '../app/core/auth/session.store';
 import { CurrentUser } from '../app/domain/models/identity';
 import { AuthRepository } from '../app/domain/repositories/identity.repositories';
 import { provideRepositories } from '../app/infrastructure/providers';
+import { provideShellPorts } from '../app/shell.providers';
 import { buildUser } from './builders';
 
 export class StubAuthRepository extends AuthRepository {
@@ -30,6 +31,7 @@ export function provideTestApp(options: { routes?: Routes } = {}): (Provider | E
     provideRouter(options.routes ?? []),
     { provide: APP_CONFIG, useValue: { apiBaseUrl: 'http://api.test', apiPrefix: '/api/v1' } },
     provideRepositories(),
+    ...provideShellPorts(),
     { provide: AuthRepository, useClass: StubAuthRepository },
   ];
 }

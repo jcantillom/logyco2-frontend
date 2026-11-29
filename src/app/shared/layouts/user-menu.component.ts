@@ -12,7 +12,7 @@ import { roleLabel } from '../ui/labels';
   styles: [
     `
       :host { position: relative; }
-      .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--c-primary); color: #fff; font-weight: 800; display: inline-grid; place-items: center; }
+      .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--c-accent); color: var(--c-sf); font-weight: 800; display: inline-grid; place-items: center; }
       .menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: 300px; background: var(--c-sf); border: 1px solid var(--c-bd); border-radius: var(--radius); box-shadow: var(--shadow); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
       .head { display: flex; align-items: center; gap: 12px; padding: 10px 10px 12px; border-bottom: 1px solid var(--c-bd); margin-bottom: 6px; }
       .head .avatar { width: 44px; height: 44px; font-size: 1rem; flex: none; }

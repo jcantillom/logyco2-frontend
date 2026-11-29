@@ -46,6 +46,8 @@ export const dataOriginShare = (): DataOriginShare => ({
 });
 
 export const inventoryCoverageDto = (): InventoryCoverageDto => ({
+  processed_trips: 25,
+  repeated_resolved_trips: 7,
   eligible_trips: 18,
   calculated_trips: 12,
   pending_trips: 4,
@@ -58,6 +60,8 @@ export const inventoryCoverageDto = (): InventoryCoverageDto => ({
 });
 
 export const inventoryCoverage = (): InventoryCoverage => ({
+  processedTrips: 25,
+  repeatedResolvedTrips: 7,
   eligibleTrips: 18,
   calculatedTrips: 12,
   pendingTrips: 4,

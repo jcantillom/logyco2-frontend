@@ -16,7 +16,7 @@ export class HttpDuplicatesRepository extends DuplicatesRepository {
 
   list(organizationId: string, request: PageRequest, filter: DuplicateFilter): Observable<Page<PossibleDuplicate>> {
     return this.api
-      .getPage<PossibleDuplicateDto>(base(organizationId), { import_file_id: filter.importFileId, page: request.page, page_size: request.pageSize })
+      .getPage<PossibleDuplicateDto>(base(organizationId), { import_file_id: filter.importFileId, resolution: filter.resolution === 'auto' ? 'auto' : undefined, page: request.page, page_size: request.pageSize })
       .pipe(map((response) => toPage(response, toPossibleDuplicate)));
   }
 

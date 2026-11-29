@@ -26,9 +26,9 @@ import { KPI_TILE_STYLES } from './kpi-tile.styles';
   ],
   template: `
     @if (link(); as target) {
-      <a class="kpi has-cap" [class]="tone()" [class.sm]="size() === 'sm'" [routerLink]="target" [queryParams]="query()" [attr.aria-label]="accessibleName()"><ng-container *ngTemplateOutlet="body" /></a>
+      <a class="kpi has-cap" [class]="tone()" [class.sm]="size() === 'sm'" [routerLink]="target" [queryParams]="query()" [attr.aria-label]="accessibleName()" [attr.title]="hint()"><ng-container *ngTemplateOutlet="body" /></a>
     } @else {
-      <div class="kpi has-cap" [class]="tone()" [class.sm]="size() === 'sm'" role="group" [attr.aria-label]="accessibleName()"><ng-container *ngTemplateOutlet="body" /></div>
+      <div class="kpi has-cap" [class]="tone()" [class.sm]="size() === 'sm'" role="group" [attr.aria-label]="accessibleName()" [attr.title]="hint()"><ng-container *ngTemplateOutlet="body" /></div>
     }
     <ng-template #body>
       <span class="label">{{ label() }}</span>
@@ -46,6 +46,8 @@ export class KpiTileComponent {
   readonly label = input.required<string>();
   readonly value = input<number | string | null>(null);
   readonly caption = input('');
+  /** Definición corta de lo que cuenta la cifra (tooltip y descripción accesible); `null` = sin ayuda. */
+  readonly hint = input<string | null>(null);
   /** Trazo SVG (viewBox 24). */
   readonly icon = input.required<string>();
   /** Glifo sólido (relleno `currentColor`, sin trazo, huecos `evenodd`); por defecto el glifo es de trazo. */
@@ -58,5 +60,5 @@ export class KpiTileComponent {
   readonly size = input<'md' | 'sm'>('md');
   readonly retry = output();
 
-  protected readonly accessibleName = computed(() => (this.status() === 'ready' ? `${this.label()}: ${this.value()}. ${this.caption()}`.trim() : this.label()));
+  protected readonly accessibleName = computed(() => (this.status() === 'ready' ? `${this.label()}: ${this.value()}. ${this.caption()}${this.hint() ? ` ${this.hint()}` : ''}`.trim() : this.label()));
 }

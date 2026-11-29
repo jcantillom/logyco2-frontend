@@ -4,9 +4,9 @@ import { buildUser, membership, ORG_COORDINADORA, ORG_ENVIA } from '../../../tes
 import { provideTestApp, signInAs } from '../../../testing/providers';
 import { pagedBody, summaryDto, vehicleDetailDto, vehicleDto, VEHICLES_ORG_URL } from '../../../testing/vehicles';
 import { SessionStore } from '../../core/auth/session.store';
-import { OrganizationContext } from '../../core/org/organization-context';
 import { catalogDto } from '../emissions/emissions.fixtures';
 import { VehiclesFacade } from './vehicles.facade';
+import { switchCompany } from '../../../testing/switch-company';
 
 describe('VehiclesFacade', () => {
   let facade: VehiclesFacade;
@@ -54,7 +54,7 @@ describe('VehiclesFacade', () => {
     facade.loadList({ filter: { search: 'abc' }, page: 2 });
     const late = http.expectOne((r) => r.url === `${VEHICLES_ORG_URL}/vehicles`);
 
-    TestBed.inject(OrganizationContext).select(ORG_COORDINADORA.id);
+    switchCompany(ORG_COORDINADORA.id);
 
     expect(facade.summary.data()).toBeNull();
     expect(facade.list.status()).toBe('idle');

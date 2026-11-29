@@ -60,7 +60,7 @@ import { VehicleDiagramComponent } from '../../shared/ui/vehicle-diagram/vehicle
           </div>
           @if (currentLayout()?.note; as note) { <p class="note" data-testid="layout-note">{{ note }}</p> }
         }
-        <app-vehicle-diagram [vehicle]="vehicle()" [truckGroups]="currentLayout()?.truckAxleGroups ?? null" />
+        @if (vehicle().regulatory) { <app-vehicle-diagram [vehicle]="vehicle()" [truckGroups]="currentLayout()?.truckAxleGroups ?? null" /> }
         @if (vehicle().description) { <p>{{ vehicle().description }}</p> }
         <dl>
           <div><dt>Ejes</dt><dd data-testid="detail-axles">{{ axles() }}</dd></div>

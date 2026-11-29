@@ -1,6 +1,16 @@
-import { countText, dayText, distanceText, efficiencyDisplay, fuelText, kgText, momentText, quantityText, routeText, sharedTone, statusTone, tonsText } from './operations.view';
+import { countText, dayText, distanceText, efficiencyDisplay, fitPageSize, fuelText, kgText, momentText, quantityText, routeText, sharedTone, statusTone, tonsText } from './operations.view';
 
 describe('operations.view', () => {
+  it('«Ajustar a la pantalla»: filas = (disponible − cabecera) / alto de fila, entre 5 y 50', () => {
+    expect(fitPageSize(342, 38, 40)).toBe(7);
+    expect(fitPageSize(358, 38, 40)).toBe(8);
+    expect(fitPageSize(100, 38, 40)).toBe(5);
+    expect(fitPageSize(5000, 38, 40)).toBe(50);
+    expect(fitPageSize(0, 38, 40)).toBe(5);
+    expect(fitPageSize(400, 38, 0)).toBe(5);
+    expect(fitPageSize(342, 32, 32)).toBe(9);
+  });
+
   it('los conteos acotados llevan «+» y los vacíos no dicen nada', () => {
     expect(countText({ value: 254, capped: false })).toBe('254');
     expect(countText({ value: 10000, capped: true })).toBe('10.000+');

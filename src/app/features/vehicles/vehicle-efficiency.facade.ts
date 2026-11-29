@@ -6,7 +6,7 @@ import { ContextResetRegistry } from '../../core/org/context-reset';
 import { OrganizationContext } from '../../core/org/organization-context';
 import { ScopedResource } from '../../core/org/scoped-resource';
 import { AppliedToPending, EfficiencyDeclaration, EfficiencyRecord, EfficiencyView, MeasuredProtection } from '../../domain/models/vehicle-efficiency';
-import { toMeasuredProtection } from '../../infrastructure/mappers/vehicle-efficiency.mappers';
+import { toMeasuredProtection } from './vehicle-efficiency.protection';
 import { VehicleEfficiencyRepository } from '../../domain/repositories/vehicle-efficiency.repositories';
 import { VehiclesFacade } from './vehicles.facade';
 

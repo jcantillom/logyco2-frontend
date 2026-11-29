@@ -1,6 +1,6 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { MANUAL_URLS, manualOptionsDto, manualPlaceDto, manualTemplateDto, manualTripOutDto, manualVehicleDto, repeatedDataDto, routeDto, voidOutDto } from '../../../testing/manual-trips';
+import { MANUAL_URLS, lastTripDto, manualOptionsDto, manualPlaceDto, manualTemplateDto, manualTripOutDto, manualVehicleDto, recentPlaceDto, repeatedDataDto, tripPreviewDto, voidOutDto } from '../../../testing/manual-trips';
 import { ORG_ENVIA } from '../../../testing/builders';
 import { provideTestApp } from '../../../testing/providers';
 import { AppError } from '../../core/errors/app-error';
@@ -75,22 +75,6 @@ describe('HttpManualTripsRepository', () => {
     request.flush({ data: [manualPlaceDto({ code: '76001', label: 'Cali, Valle del Cauca' })], meta: {} });
 
     expect(items).toEqual([{ code: '76001', label: 'Cali, Valle del Cauca' }]);
-  });
-
-  it('GET manual/route-distance envía los dos códigos: con ruta entrega los km y sin ruta entrega el motivo (nunca falla)', () => {
-    const answers: { available: boolean; distanceKm: number | null; reason: string | null }[] = [];
-
-    repository.routeDistance(ORG_ENVIA.id, '05001', '11001').subscribe((r) => answers.push(r));
-    const first = http.expectOne((r) => r.url === MANUAL_URLS.route);
-
-    expect(first.request.params.get('origin')).toBe('05001');
-    expect(first.request.params.get('destination')).toBe('11001');
-    first.flush({ data: routeDto(), meta: {} });
-
-    repository.routeDistance(ORG_ENVIA.id, '05001', '05001').subscribe((r) => answers.push(r));
-    http.expectOne((r) => r.url === MANUAL_URLS.route).flush({ data: routeDto({ available: false, distance_km: null, source: null, reason: 'SAME_PLACE' }), meta: {} });
-
-    expect(answers).toEqual([{ available: true, distanceKm: 412.3, reason: null }, { available: false, distanceKm: null, reason: 'SAME_PLACE' }]);
   });
 
   it('POST trips lleva la cabecera Idempotency-Key y un cuerpo con solo lo escrito (sin distancia si no se escribió)', () => {
@@ -200,5 +184,121 @@ describe('HttpManualTripsRepository', () => {
     expect(template!).toEqual(jasmine.objectContaining({ sourceTripRef: 'M-000123', plateRegistered: true }));
     expect(Object.keys(template!)).not.toContain('date');
     expect(Object.keys(template!)).not.toContain('distanceKm');
+  });
+
+  describe('bitácora de viajes', () => {
+    it('GET manual/vehicles trae la capacidad y el último viaje (o null si no hay)', () => {
+      let items: readonly { capacityTons: number | null; lastTrip: { cargoTon: number | null; distanceKm: number | null; kgCo2: number | null; origin: { code: string | null }; tripDate: string | null } | null }[] = [];
+
+      repository.vehicles(ORG_ENVIA.id, 'AB', 6).subscribe((v) => (items = v));
+      http.expectOne((r) => r.url === MANUAL_URLS.vehicles).flush({ data: [manualVehicleDto({ capacity_tons: '34.000', last_trip: lastTripDto() }), manualVehicleDto({ plate: 'XYZ987' })], meta: {} });
+
+      expect(items[0].capacityTons).toBe(34);
+      expect(items[0].lastTrip).toEqual(jasmine.objectContaining({ tripDate: '2026-03-15', cargoTon: 28, distanceKm: 218, kgCo2: 128.4 }));
+      expect(items[0].lastTrip!.origin.code).toBe('76892');
+      expect(items[1].capacityTons).toBeNull();
+      expect(items[1].lastTrip).toBeNull();
+    });
+
+    it('GET manual/places/recent envía q, role y limit y entrega código, etiqueta, usos y último día', () => {
+      let items: readonly { code: string; label: string; uses: number; lastUsed: string }[] = [];
+
+      repository.recentPlaces(ORG_ENVIA.id, 'yu', 'origin', 8).subscribe((p) => (items = p));
+      const request = http.expectOne((r) => r.url === MANUAL_URLS.recentPlaces);
+
+      expect(request.request.params.get('q')).toBe('yu');
+      expect(request.request.params.get('role')).toBe('origin');
+      expect(request.request.params.get('limit')).toBe('8');
+      request.flush({ data: [recentPlaceDto()], meta: {} });
+
+      expect(items).toEqual([{ code: '76892', label: 'Yumbo, Valle del Cauca', uses: 14, lastUsed: '2026-11-20' }]);
+    });
+
+    it('POST manual/vehicles envía placa, configuración, combustible y capacidad solo si se escribió, y entrega el vehículo', () => {
+      let plate = '';
+
+      repository.createVehicle(ORG_ENVIA.id, { plate: 'ABC123', configurationCode: 'C3S3', fuelType: 'DIESEL' }).subscribe((v) => (plate = v.plate));
+      const request = http.expectOne(MANUAL_URLS.vehicles);
+
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({ plate: 'ABC123', configuration_code: 'C3S3', fuel_type: 'DIESEL' });
+      request.flush({ data: manualVehicleDto(), meta: {} });
+      expect(plate).toBe('ABC123');
+
+      repository.createVehicle(ORG_ENVIA.id, { plate: 'ABC123', configurationCode: 'C3S3', fuelType: 'DIESEL', capacityTons: '34' }).subscribe();
+      expect(http.expectOne(MANUAL_URLS.vehicles).request.body).toEqual({ plate: 'ABC123', configuration_code: 'C3S3', fuel_type: 'DIESEL', capacity_tons: '34' });
+    });
+
+    it('POST manual/vehicles: 409 y 403 llegan como errores con su código', () => {
+      const codes: string[] = [];
+
+      repository.createVehicle(ORG_ENVIA.id, { plate: 'ABC123', configurationCode: 'C3S3', fuelType: 'DIESEL' }).subscribe({ error: (e: unknown) => codes.push(toAppError(e).code) });
+      http.expectOne(MANUAL_URLS.vehicles).flush({ error: { code: 'VEHICLE_ALREADY_REGISTERED' } }, { status: 409, statusText: 'Conflict' });
+
+      expect(codes).toEqual(['VEHICLE_ALREADY_REGISTERED']);
+    });
+
+    it('POST trips/preview manda el mismo cuerpo que registrar, sin Idempotency-Key, y entrega la vista previa tal cual', () => {
+      let preview: import('../../domain/models/manual-trips').TripPreview | null = null;
+
+      repository.preview(ORG_ENVIA.id, { ...INPUT, distanceKm: '12', distanceSource: 'ODOMETER' }).subscribe((p) => (preview = p));
+      const request = http.expectOne(MANUAL_URLS.preview);
+
+      expect(request.request.method).toBe('POST');
+      expect(request.request.headers.has('Idempotency-Key')).toBeFalse();
+      expect(request.request.body).toEqual({ ...toManualTripBody({ ...INPUT, distanceKm: '12', distanceSource: 'ODOMETER' }) });
+      expect(request.request.body.distance_source).toBe('ODOMETER');
+      request.flush({ data: tripPreviewDto({ repeat_candidates: repeatedDataDto().candidates }), meta: {} });
+
+      expect(preview!.result).toEqual(jasmine.objectContaining({ status: 'CALCULATED', kgCo2: 128.4, counted: true, missingFields: [] }));
+      expect(preview!.distance).toEqual({ km: 218, source: 'ROUTE', sourceLabel: 'Por ruta', routeCached: true });
+      expect(preview!.efficiency).toEqual({ value: 6.9, unit: 'km/gal', origin: 'DECLARED', label: 'Declarado para el vehículo' });
+      expect(preview!.quality).toEqual({ code: 'MEDIUM', level: 'Media', reasons: ['Rendimiento declarado del vehículo', 'Distancia por ruta'] });
+      expect(preview!.factor).toEqual(jasmine.objectContaining({ value: 10.15, fuelCode: 'DIESEL', sourceName: 'UPME', referenceYear: 2016 }));
+      expect(preview!.repeatCandidates.map((c) => c.tripId)).toEqual(['M-000099']);
+      expect(preview!.pendingRoute).toBeFalse();
+    });
+
+    it('la vista previa pendiente trae el km en null, lo que falta y pending_route; sin distance_source si no hay km', () => {
+      let preview: import('../../domain/models/manual-trips').TripPreview | null = null;
+
+      repository.preview(ORG_ENVIA.id, { ...INPUT, distanceSource: 'USER' }).subscribe((p) => (preview = p));
+      const request = http.expectOne(MANUAL_URLS.preview);
+
+      expect(request.request.body.distance_source).toBeUndefined();
+      request.flush(
+        {
+          data: tripPreviewDto({
+            result: { status: 'PENDING', reason: 'DISTANCE_REQUIRED_INTRAMUNICIPAL', reason_label: 'Falta la distancia', method_label: null, kg_co2: null, counted: false, counted_note: null, completable: true, missing_fields: ['distance_km'] },
+            distance: { km: null, source: null, source_label: null, route_cached: false },
+            quality: { code: 'INCOMPLETE', level: 'Incompleto', reasons: [] },
+            missing: [{ code: 'ROUTE_PENDING', message: 'La ruta aún no responde' }],
+            factor: null,
+            pending_route: true,
+          }),
+          meta: {},
+        },
+      );
+
+      expect(preview!.result).toEqual(jasmine.objectContaining({ status: 'PENDING', kgCo2: null, completable: true, missingFields: ['distance_km'] }));
+      expect(preview!.distance.km).toBeNull();
+      expect(preview!.missing).toEqual([{ code: 'ROUTE_PENDING', message: 'La ruta aún no responde' }]);
+      expect(preview!.pendingRoute).toBeTrue();
+      expect(preview!.factor).toBeNull();
+    });
+
+    it('la vista previa conserva los 422 por campo como errores con su código', () => {
+      const codes: string[] = [];
+
+      repository.preview(ORG_ENVIA.id, INPUT).subscribe({ error: (e: unknown) => codes.push(toAppError(e).code) });
+      http.expectOne(MANUAL_URLS.preview).flush({ error: { code: 'PLATE_NOT_REGISTERED' } }, { status: 422, statusText: 'Unprocessable' });
+
+      expect(codes).toEqual(['PLATE_NOT_REGISTERED']);
+    });
+
+    it('registrar sigue sin distance_source si no hay km y lo manda junto con los km (USER u ODOMETER)', () => {
+      expect(toManualTripBody(INPUT)).not.toEqual(jasmine.objectContaining({ distance_source: jasmine.anything() }));
+      expect(toManualTripBody({ ...INPUT, distanceKm: '10', distanceSource: 'ODOMETER' })).toEqual(jasmine.objectContaining({ distance_km: '10', distance_source: 'ODOMETER' }));
+    });
   });
 });

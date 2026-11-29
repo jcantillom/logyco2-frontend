@@ -671,3 +671,8 @@ dialog.dialog.dialog-pro {
   }
   .size select { padding: 5px 34px 5px 12px; background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%; }
 }
+
+/* Mínimos de legibilidad (≥ 12 px secundario, ≥ 13 px cuerpo de tabla) donde hay alto de sobra; en ventanas bajas se conservan los tamaños compactos para que cada vista quepa sin scroll. */
+@media (min-height: 900px) {
+  :root { --fs-floor: 0.75rem; --fs-body-floor: 0.8125rem; }
+}

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { AccessPolicy } from '../../core/auth/access-policy';
 import { EfficiencyCoverage } from '../../domain/models/imports';
+import { unitLabel } from '../../shared/ui/footprint.format';
 import { ImportEfficiencyFacade } from './import-efficiency.facade';
 import { formatCount, licenceNote, tripsCount, vehiclesCount } from './imports.labels';
 
@@ -49,7 +50,7 @@ export const COVERAGE_THEORETICAL = 'Es un valor teórico de una referencia téc
             @for (r of c().without.estimable.references; track $index) {
               <li>
                 <span class="src">{{ r.source }}</span>
-                @if (r.valueKmPerGal !== null) { <span>{{ num(r.valueKmPerGal) }} {{ r.unit }}@if (r.uncertaintyLow !== null && r.uncertaintyHigh !== null) { (rango {{ num(r.uncertaintyLow) }} a {{ num(r.uncertaintyHigh) }}) }</span> }
+                @if (r.valueKmPerGal !== null) { <span>{{ num(r.valueKmPerGal) }} {{ unitText(r.unit) }}@if (r.uncertaintyLow !== null && r.uncertaintyHigh !== null) { (rango {{ num(r.uncertaintyLow) }} a {{ num(r.uncertaintyHigh) }}) }</span> }
                 <small>{{ vehicles(r.vehicles) }}</small>
                 @if (licence(r.licenceStatus); as note) { <span class="lic" data-testid="coverage-licence">{{ note }}</span> }
               </li>
@@ -109,6 +110,7 @@ export class ImportEfficiencyCoverageComponent {
   protected readonly vehicles = vehiclesCount;
   protected readonly trips = tripsCount;
   protected readonly licence = licenceNote;
+  protected readonly unitText = unitLabel;
   protected readonly num = (value: number): string => KM_PER_GAL.format(value);
 
   protected readonly c = this.coverage;
