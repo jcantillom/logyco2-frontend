@@ -21,6 +21,7 @@ import { ReportsRepository } from '../domain/repositories/reports.repositories';
 import { ReductionRepository } from '../domain/repositories/reduction.repositories';
 import { MethodologyRepository } from '../domain/repositories/methodology.repositories';
 import { MyEmissionsRepository } from '../domain/repositories/my-emissions.repositories';
+import { EmissionsAnalysisRepository } from '../domain/repositories/emissions-analysis.repositories';
 import { ImportsRepository } from '../domain/repositories/imports.repositories';
 import { PlacesRepository } from '../domain/repositories/places.repositories';
 import { NotificationsRepository } from '../domain/repositories/notifications.repositories';
@@ -52,6 +53,7 @@ import { HttpReportsRepository } from './repositories/http-reports.repositories'
 import { HttpReductionRepository } from './repositories/http-reduction.repositories';
 import { HttpMethodologyRepository } from './repositories/http-methodology.repositories';
 import { HttpMyEmissionsRepository } from './repositories/http-my-emissions.repositories';
+import { HttpEmissionsAnalysisRepository } from './repositories/http-emissions-analysis.repositories';
 import { HttpImportsRepository } from './repositories/http-imports.repositories';
 import { HttpPlacesRepository } from './repositories/http-places.repositories';
 import { HttpNotificationsRepository } from './repositories/http-notifications.repositories';
@@ -111,6 +113,7 @@ export function provideRepositories(): EnvironmentProviders {
     { provide: MethodologyRepository, useClass: HttpMethodologyRepository },
     // «Mis emisiones»: intensidad y factores aplicados del periodo.
     { provide: MyEmissionsRepository, useClass: HttpMyEmissionsRepository },
+    { provide: EmissionsAnalysisRepository, useClass: HttpEmissionsAnalysisRepository },
     // Cargas de la empresa: plantilla, subida y revisión del Excel.
     { provide: ImportsRepository, useClass: HttpImportsRepository },
     // Lugares ambiguos por empresa: qué municipio significa cada texto y cómo deshacerlo.

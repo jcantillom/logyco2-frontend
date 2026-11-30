@@ -50,12 +50,14 @@ export const FACTOR_ROTATION_MS = ROTATION_MS;
     .seg::after { content: ''; position: absolute; inset: -11px -3px; }
     .seg i { position: absolute; inset: 0; border-radius: 999px; background: var(--c-primary); transform: scaleX(0); transform-origin: left; }
     .seg.done i, .seg[aria-current='true'] i { transform: scaleX(1); }
-    .seg.running[aria-current='true'] i { animation: fill var(--dur) linear both; }
+    .seg.running[aria-current='true'] i.a { animation: fill-a var(--dur) linear both; }
+    .seg.running[aria-current='true'] i.b { animation: fill-b var(--dur) linear both; }
     .skeleton-block { grid-area: line; height: 40px; width: 100%; }
     .error { grid-area: line; display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.8rem; color: var(--c-danger); }
     .error button { padding: 0 8px; border: 1px solid var(--c-bd); border-radius: 6px; background: var(--c-sf); color: var(--c-head); font: inherit; font-size: 0.75rem; cursor: pointer; }
     @media (prefers-reduced-motion: no-preference) {
-      .swap { animation: swap 0.22s ease-out both; }
+      .swap.a { animation: swap-a 0.22s ease-out both; }
+      .swap.b { animation: swap-b 0.22s ease-out both; }
     }
     /* Aspecto «tile» (espacio de empresa): tarjeta grande con filete de marca arriba, cabecera con chip de ícono, cifra protagonista y píldoras rotuladas. */
     :host(.tile) .ft { position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; height: 100%; min-height: 190px; padding: 16px 18px; container-type: inline-size; }
@@ -75,11 +77,14 @@ export const FACTOR_ROTATION_MS = ROTATION_MS;
     :host(.tile) .pill[aria-current='true'] { background: color-mix(in srgb, var(--c-primary) 14%, var(--c-sf)); border-color: color-mix(in srgb, var(--c-primary) 40%, var(--c-sf)); color: var(--c-head); }
     :host(.tile) .pill i { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--c-primary); transform: scaleX(0); transform-origin: left; }
     :host(.tile) .pill[aria-current='true'] i { transform: scaleX(1); }
-    :host(.tile) .pill.running[aria-current='true'] i { animation: fill var(--dur) linear both; }
+    :host(.tile) .pill.running[aria-current='true'] i.a { animation: fill-a var(--dur) linear both; }
+    :host(.tile) .pill.running[aria-current='true'] i.b { animation: fill-b var(--dur) linear both; }
     :host(.tile) .skeleton-block { height: 70px; }
     @container (max-width: 359px) { :host(.tile) .pill .t { display: none; } :host(.tile) .pill { width: 28px; height: 10px; padding: 0; } }
-    @keyframes swap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-    @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @keyframes swap-a { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    @keyframes swap-b { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    @keyframes fill-a { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @keyframes fill-b { from { transform: scaleX(0); } to { transform: scaleX(1); } }
   `],
   template: `
     @if (appearance() === 'tile') {
@@ -97,15 +102,13 @@ export const FACTOR_ROTATION_MS = ROTATION_MS;
               @if (current(); as fuel) {
                 <div class="vals" data-testid="factor-values">
                   <div class="fade" [attr.aria-live]="live()" aria-atomic="true" data-testid="factor-live">
-                    @for (code of [fuel.fuelCode]; track code) {
-                      <div class="swap">
-                        @if (value(); as v) {
-                          <span class="row"><strong class="value num" data-testid="factor-value">{{ v }}</strong><span class="unit" data-testid="factor-unit">{{ unit() }}</span></span>
-                        } @else {
-                          <p class="msg" data-testid="factor-message">{{ fuel.status === 'INVALID_CONFIGURATION' ? 'Configuración inválida' : 'Factor pendiente de configuración' }}</p>
-                        }
-                      </div>
-                    }
+                    <div class="swap" [class.a]="cycle() % 2 === 0" [class.b]="cycle() % 2 === 1">
+                      @if (value(); as v) {
+                        <span class="row"><strong class="value num" data-testid="factor-value">{{ v }}</strong><span class="unit" data-testid="factor-unit">{{ unit() }}</span></span>
+                      } @else {
+                        <p class="msg" data-testid="factor-message">{{ fuel.status === 'INVALID_CONFIGURATION' ? 'Configuración inválida' : 'Factor pendiente de configuración' }}</p>
+                      }
+                    </div>
                   </div>
                   <span class="hint" data-testid="factor-caption"><span data-testid="factor-fuel">{{ fuel.name }}</span><span class="badge" [class]="pill().badge" data-testid="factor-status">{{ pill().text }}</span></span>
                 </div>
@@ -113,7 +116,7 @@ export const FACTOR_ROTATION_MS = ROTATION_MS;
                   @for (f of fuels(); track f.fuelCode; let i = $index) {
                     <button type="button" class="pill" [class.running]="running()" [attr.aria-current]="i === index()" [attr.aria-label]="f.name" [attr.title]="f.name" [attr.data-testid]="'factor-segment-' + i" [style.--dur.ms]="rotationMs" (click)="select(i)">
                       <span class="t">{{ shortName(f.name) }}</span>
-                      @for (c of [cycle()]; track c) { <i></i> }
+                      <i [class.a]="cycle() % 2 === 0" [class.b]="cycle() % 2 === 1"></i>
                     </button>
                   }
                 </div>
@@ -139,20 +142,18 @@ export const FACTOR_ROTATION_MS = ROTATION_MS;
           @if (current(); as fuel) {
             <div class="vals" data-testid="factor-values">
               <div class="fade" [attr.aria-live]="live()" aria-atomic="true" data-testid="factor-live">
-                @for (code of [fuel.fuelCode]; track code) {
-                  <div class="swap">
-                    @if (value(); as v) {
-                      <span class="row"><strong class="value num" data-testid="factor-value">{{ v }}</strong><span class="unit" data-testid="factor-unit">{{ unit() }}</span></span>
-                    } @else {
-                      <p class="msg" data-testid="factor-message">{{ fuel.status === 'INVALID_CONFIGURATION' ? 'Configuración inválida' : 'Factor pendiente de configuración' }}</p>
-                    }
-                  </div>
-                }
+                <div class="swap" [class.a]="cycle() % 2 === 0" [class.b]="cycle() % 2 === 1">
+                  @if (value(); as v) {
+                    <span class="row"><strong class="value num" data-testid="factor-value">{{ v }}</strong><span class="unit" data-testid="factor-unit">{{ unit() }}</span></span>
+                  } @else {
+                    <p class="msg" data-testid="factor-message">{{ fuel.status === 'INVALID_CONFIGURATION' ? 'Configuración inválida' : 'Factor pendiente de configuración' }}</p>
+                  }
+                </div>
               </div>
               <div class="bar" role="group" aria-label="Combustible">
                 @for (f of fuels(); track f.fuelCode; let i = $index) {
                   <button type="button" class="seg" [class.running]="running()" [class.done]="i < index()" [attr.aria-current]="i === index()" [attr.aria-label]="f.name" [attr.data-testid]="'factor-segment-' + i" [style.--dur.ms]="rotationMs" (click)="select(i)">
-                    @for (c of [cycle()]; track c) { <i></i> }
+                    <i [class.a]="cycle() % 2 === 0" [class.b]="cycle() % 2 === 1"></i>
                   </button>
                 }
               </div>

@@ -246,6 +246,7 @@ describe('reduction mappers (solicitud)', () => {
     expect(toRecalculationBody({ reason: 'DATA_COMPLETION', note: 'Se completaron viajes' })).toEqual({ reason: 'DATA_COMPLETION', note: 'Se completaron viajes' });
     expect(toTransitionBody({ status: 'IN_PROGRESS' })).toEqual({ status: 'IN_PROGRESS' });
     expect(toTransitionBody({ status: 'CANCELLED', note: 'Ya no aplica' })).toEqual({ status: 'CANCELLED', note: 'Ya no aplica' });
+    expect(toTransitionBody({ status: 'IN_PROGRESS', rowVersion: 4 })).toEqual({ status: 'IN_PROGRESS', row_version: 4 });
   });
 
   it('estimar: alcance en snake_case y precio propio null cuando no se envía', () => {

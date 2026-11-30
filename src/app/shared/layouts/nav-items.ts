@@ -39,7 +39,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Cargar información', path: '/cargas', icon: 'M12 16V4M7 9l5-5 5 5M4 20h16', requires: ['imports:create'], soon: false, group: 'data' },
   { label: 'Viajes', path: '/operaciones', icon: 'M2 6h12v10H2zM14 9h4l3 3v4h-7zM5 19.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M16 19.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0', requires: ['indicators:read'], soon: false, group: 'data' },
   { label: 'Mis emisiones', path: '/emisiones', icon: 'M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19c2-5 6-8 10-10', requires: ['indicators:read'], soon: false, group: 'carbon' },
-  { label: 'Análisis de emisiones', path: '/analisis', icon: 'M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6M20 16v-9', requires: ['indicators:read'], soon: true, group: 'carbon' },
+  { label: 'Análisis de emisiones', path: '/analisis-emisiones', icon: 'M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6M20 16v-9', requires: ['indicators:read'], soon: false, group: 'carbon' },
   // La guía es la misma pantalla de la consola (`EmissionsComponent`). Solo la ve quien administra la empresa: `organizations:manage` lo tiene
   // únicamente ORG_ADMIN entre los roles de empresa (los endpoints de `/emissions` los puede leer cualquier persona autenticada).
   { label: 'Cálculo de emisiones', path: '/calculo-emisiones', icon: 'M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 7h8v3H8zM8 14h1M12 14h1M16 14h1M8 18h1M12 18h1M16 18h1', requires: ['organizations:manage'], soon: false, group: 'carbon' },

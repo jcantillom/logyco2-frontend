@@ -27,11 +27,13 @@ import {
     `
       :host { display: block; }
       article { box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; height: var(--card-h); padding: 8px 10px; overflow: hidden; border: 1.5px solid color-mix(in srgb, var(--accent, var(--c-gray-400)) 60%, var(--c-bd)); border-radius: 10px; background: color-mix(in srgb, var(--accent, var(--c-gray-400)) 6%, var(--c-sf)); box-shadow: 0 2px 8px color-mix(in srgb, var(--c-head) 8%, transparent); transition: box-shadow 0.15s, transform 0.15s; }
+      article > * { flex: none; }
+      article.compact { gap: 2px; padding: 6px 10px; }
       article:hover { box-shadow: 0 6px 16px color-mix(in srgb, var(--c-head) 14%, transparent); }
-      .open { all: unset; box-sizing: border-box; display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; font-weight: 700; color: var(--c-head); cursor: pointer; }
+      .open { all: unset; box-sizing: border-box; display: -webkit-box; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: var(--title-lines, 2); line-clamp: var(--title-lines, 2); font-size: 0.88rem; line-height: 1.25; font-weight: 700; color: var(--c-head); cursor: pointer; }
       .open:hover { color: var(--c-accent); }
       .open:focus-visible, .move:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; border-radius: 4px; }
-      .lever { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 0.78rem; color: var(--c-mu); }
+      .lever { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 0.78rem; line-height: 1.25; color: var(--c-mu); }
       .lever svg { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
       .lever span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .figure { display: flex; align-items: center; flex-wrap: nowrap; gap: 6px; min-width: 0; }
@@ -45,7 +47,8 @@ import {
       .tag.stale { background: var(--c-warning-bg); color: var(--c-warning); }
       .meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; font-size: 0.75rem; color: var(--c-mu); }
       .meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .scope { font-size: 0.75rem; color: var(--c-mu); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .why { font-size: 0.75rem; line-height: 1.25; color: var(--c-warning); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .scope { font-size: 0.75rem; line-height: 1.25; color: var(--c-mu); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .move { all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: -4px -4px -4px 0; border-radius: 8px; color: var(--c-accent); cursor: pointer; }
       .move:hover:not(:disabled) { background: var(--c-ok-soft); }
       .move:disabled { color: var(--c-gray-300); cursor: not-allowed; }
@@ -54,12 +57,16 @@ import {
     `,
   ],
   template: `
-    <article [style.--card-h.px]="height()" [style.--accent]="accent()" [attr.data-testid]="'card-' + initiative().id" [attr.data-card-id]="initiative().id">
-      <button type="button" class="open" aria-haspopup="dialog" data-testid="card-open" (click)="open.emit(initiative())">{{ initiative().name }}</button>
-      <div class="lever">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icon()" /></svg>
-        <span>{{ leverLabel() }}</span>
-      </div>
+    <article [class.compact]="tier() === 'compact'" [style.--card-h.px]="height()" [style.--title-lines]="tier() === 'compact' ? 1 : 2" [style.--accent]="accent()" [attr.data-testid]="'card-' + initiative().id" [attr.data-card-id]="initiative().id">
+      <button type="button" class="open" aria-haspopup="dialog" data-testid="card-open" [title]="initiative().name" (click)="open.emit(initiative())">{{ initiative().name }}</button>
+      @if (blocked() && canMove() && tier() !== 'tall') {
+        <div class="why" [id]="'why-' + initiative().id" data-testid="card-why" [title]="blocked()">{{ blockedShort() ?? blocked() }}</div>
+      } @else {
+        <div class="lever" [title]="leverLabel()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icon()" /></svg>
+          <span>{{ leverLabel() }}</span>
+        </div>
+      }
       <div class="figure">
         <span class="kg" [class.nd]="kg() === null" data-testid="card-kg">{{ kg() === null ? 'n/d' : '−' + tonnes() }}</span>
         @if (share(); as s) { <span class="pct" data-testid="card-share">{{ s }}</span> }
@@ -80,12 +87,15 @@ import {
       <div class="meta">
         <span data-testid="card-meta">{{ initiative().ownerLabel || 'Sin responsable' }} · {{ dates() }}</span>
         @if (next(); as n) {
-          <button type="button" class="move" data-testid="card-move" [disabled]="!!blocked()" [title]="blocked() ?? 'Mover a ' + statusText[n]" [attr.aria-label]="'Mover «' + initiative().name + '» a ' + statusText[n]" (click)="move.emit({ initiative: initiative(), status: n })">
+          <button type="button" class="move" data-testid="card-move" [disabled]="!!blocked()" [attr.aria-describedby]="blocked() ? 'why-' + initiative().id : null" [title]="blocked() ?? 'Mover a ' + statusText[n]" [attr.aria-label]="'Mover «' + initiative().name + '» a ' + statusText[n]" (click)="move.emit({ initiative: initiative(), status: n })">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </button>
         }
       </div>
-      @if (tier() === 'tall') { <div class="scope" data-testid="card-scope">{{ scope() }}{{ pending() ? ' · declarada, por aceptar' : '' }}</div> }
+      @if (tier() === 'tall') {
+        @if (blocked() && canMove()) { <div class="why" [id]="'why-' + initiative().id" data-testid="card-why" [title]="blocked()">{{ blockedShort() ?? blocked() }}</div> }
+        @else { <div class="scope" data-testid="card-scope">{{ scope() }}{{ pending() ? ' · declarada, por aceptar' : '' }}</div> }
+      }
     </article>
   `,
 })
@@ -95,8 +105,10 @@ export class InitiativeCardComponent {
   readonly category = input<LeverCategory>('OTHER');
   readonly baselineKg = input<number | null>(null);
   readonly tier = input<FrameTier>('normal');
-  /** Por qué no se puede mover (o `null`); sin permiso de gestión se pasa un texto y el botón queda deshabilitado. */
+  /** Por qué no se puede mover (o `null`): el botón queda deshabilitado y el motivo se ve escrito en la ficha (no solo en el tooltip). */
   readonly blocked = input<string | null>(null);
+  /** El mismo motivo en pocas palabras para el renglón de la ficha (que no tiene alto para más de una línea); el completo queda en el tooltip y en el detalle. */
+  readonly blockedShort = input<string | null>(null);
   readonly canMove = input(true);
   readonly open = output<Initiative>();
   readonly move = output<{ initiative: Initiative; status: InitiativeStatus }>();

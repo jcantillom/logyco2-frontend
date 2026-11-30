@@ -237,6 +237,54 @@ export class ReductionPlanFacade {
     }
   }
 
+  /**
+   * Pone en marcha una iniciativa que no tenía fecha de inicio: primero guarda la fecha (PATCH con la versión vista) y luego pasa el estado (POST con la versión NUEVA).
+   * Si la fecha ya estaba guardada (un intento anterior falló en el paso 2) solo hace el paso 2. Si el paso 2 falla, la fecha queda guardada: se recarga el plan para verla
+   * y el error queda en `actionError`. Una sola acción a la vez; un conflicto de versión recarga lo vigente como en los demás flujos.
+   */
+  startInitiative(initiative: Pick<Initiative, 'id' | 'rowVersion' | 'startDate'>, startDate: string): void {
+    const target = this.planTarget();
+
+    if (!target || !this.canManage() || this.saving()) return;
+
+    const epoch = this.epoch;
+    const fail = (error: unknown): void => {
+      if (epoch !== this.epoch) return;
+
+      const app = toAppError(error);
+
+      this.saving.set(false);
+      this.actionError.set(app);
+      this.toast.error(app);
+      this.refreshPlan(); // lo vigente: la fecha guardada (si el paso 1 ya pasó) o lo que cambió otra persona
+    };
+    const transition = (rowVersion: number): void => {
+      this.repository.transitionInitiative(target.organizationId, target.planId, initiative.id, { status: 'IN_PROGRESS', rowVersion }).subscribe({
+        next: () => {
+          if (epoch !== this.epoch) return;
+
+          this.saving.set(false);
+          this.refreshPlan();
+          this.toast.success('Estado de la iniciativa actualizado.');
+        },
+        error: fail,
+      });
+    };
+
+    this.saving.set(true);
+    this.actionError.set(null);
+
+    if (initiative.startDate === startDate) {
+      transition(initiative.rowVersion);
+      return;
+    }
+
+    this.repository.updateInitiative(target.organizationId, target.planId, initiative.id, { rowVersion: initiative.rowVersion, startDate }).subscribe({
+      next: (updated) => (epoch === this.epoch ? transition(updated.rowVersion) : undefined),
+      error: fail,
+    });
+  }
+
   /** Descarga el Excel del plan en pantalla; lo puede quien lee el plan (`reduction_plans:read`), no solo quien lo gestiona. */
   exportPlan(): void {
     const target = this.planTarget();

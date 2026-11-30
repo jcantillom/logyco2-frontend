@@ -39,12 +39,26 @@ export interface Permissions {
 /** Una medida declarada (sin cálculo) que nadie ha aceptado todavía: no suma al plan. */
 export const isUnacceptedDeclared = (i: Pick<Initiative, 'evidenceKind' | 'declaredAcceptedAt'>): boolean => i.evidenceKind === 'DECLARED' && !i.declaredAcceptedAt;
 
-/** Por qué NO se puede pasar a `target` (texto para la persona) o `null` si se puede. */
+/** Poner en marcha sin fecha de inicio no es un callejón: se resuelve en el momento pidiendo la fecha (el servidor la exige: `INITIATIVE_INPUT_INVALID`). */
+export const needsStartDate = (initiative: Pick<Initiative, 'startDate'>, target: InitiativeStatus): boolean => target === 'IN_PROGRESS' && !initiative.startDate;
+
+export const DECLARED_NEEDS_ADMIN = 'Una medida declarada necesita que un administrador la acepte.';
+/** Lo mismo en pocas palabras, para el renglón de la ficha del tablero. */
+export const DECLARED_NEEDS_ADMIN_SHORT = 'Un administrador debe aceptarla';
+export const ARCHIVED_PLAN_TEXT = 'El plan está archivado: no admite cambios en sus iniciativas.';
+export const VIEW_ONLY_TEXT = 'Tu rol solo permite ver las iniciativas.';
+
+/** Por qué nadie puede cambiar las iniciativas aquí (plan archivado o rol de solo lectura) o `null` si se pueden gestionar. Un plan en borrador sí admite cambios. */
+export const readOnlyReason = (planStatus: string | null | undefined, canManage: boolean): string | null => (planStatus === 'ARCHIVED' ? ARCHIVED_PLAN_TEXT : canManage ? null : VIEW_ONLY_TEXT);
+
+/**
+ * Por qué NO se puede pasar a `target` (texto para la persona) o `null` si se puede. Solo cuenta lo que quien mira no puede resolver en el momento: falta de la fecha de
+ * inicio no bloquea (se pide en el diálogo «Poner en marcha»).
+ */
 export function transitionBlock(initiative: Initiative, target: InitiativeStatus, perms: Permissions): string | null {
   if (!NEXT_STATUSES[initiative.status].includes(target)) return 'Ese paso no está permitido.';
-  if (!perms.canManage) return 'Tu rol solo permite ver las iniciativas.';
-  if (target === 'IN_PROGRESS' && !initiative.startDate) return 'Falta la fecha de inicio: edita la iniciativa para ponerla en marcha.';
-  if (target !== 'CANCELLED' && isUnacceptedDeclared(initiative) && !perms.canApprove) return 'Una medida declarada necesita que un administrador la acepte.';
+  if (!perms.canManage) return VIEW_ONLY_TEXT;
+  if (target !== 'CANCELLED' && isUnacceptedDeclared(initiative) && !perms.canApprove) return DECLARED_NEEDS_ADMIN;
 
   return null;
 }
@@ -246,7 +260,7 @@ export function pageSlice<T>(items: readonly T[], page: number, perPage: number)
 }
 
 /** Alto en px de cada elemento de las vistas (también lo fija el CSS), para calcular cuántos caben. */
-export const CARD_PX: Readonly<Record<FrameTier, number>> = { compact: 86, normal: 96, tall: 112 };
+export const CARD_PX: Readonly<Record<FrameTier, number>> = { compact: 94, normal: 121, tall: 139 };
 export const CARD_GAP_PX = 8;
 export const LIST_ROW_PX = 40;
 export const LIST_HEAD_PX = 34;
@@ -357,6 +371,37 @@ export const isVersionConflict = (error: AppError | null): boolean => error?.cod
 export const CONFLICT_TEXT = 'Otra persona cambió esta iniciativa antes que tú. Ya cargamos la versión vigente: revísala y vuelve a intentarlo.';
 
 /* ───────────── Fechas ───────────── */
+
+const TODAY_FORMAT = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** Hoy en Colombia como `AAAA-MM-DD` (el día de la persona, no el del servidor ni el UTC). */
+export const todayBogota = (now: Date = new Date()): string => TODAY_FORMAT.format(now);
+
+/** Suma meses calendario a `AAAA-MM-DD`; si el día no existe en el mes destino cae en su último día (igual que el servidor). */
+export function addMonthsIso(iso: string, months: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const index = m - 1 + months;
+  const year = y + Math.floor(index / 12);
+  const month = ((index % 12) + 12) % 12;
+  const day = Math.min(d, new Date(Date.UTC(year, month + 1, 0)).getUTCDate());
+
+  return `${String(year).padStart(4, '0')}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+const isRealDate = (iso: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(iso) && new Date(`${iso}T00:00:00Z`).toISOString().slice(0, 10) === iso;
+
+/** Lo que el servidor valida del calendario al fijar el inicio (fin ≥ inicio, fin del efecto ≥ inicio y la rampa cabe en el efecto), dicho antes de enviar. */
+export function startDateProblem(i: Pick<Initiative, 'endDate' | 'effectEndDate' | 'rampMonths'>, value: string, now: Date = new Date()): string | null {
+  if (!value) return 'Elige la fecha en que arranca.';
+  if (!isRealDate(value)) return 'Escribe una fecha válida.';
+  if (i.endDate && i.endDate < value) return `No puede ser posterior al fin de la iniciativa (${shortDate(i.endDate, now)}).`;
+  if (i.effectEndDate && i.effectEndDate < value) return `No puede ser posterior al fin del efecto (${shortDate(i.effectEndDate, now)}).`;
+  if (i.effectEndDate && i.rampMonths > 0 && addMonthsIso(value, i.rampMonths) > i.effectEndDate) {
+    return `La rampa de ${i.rampMonths} meses desde esta fecha termina después del fin del efecto (${shortDate(i.effectEndDate, now)}): elige una fecha anterior o edita la iniciativa.`;
+  }
+
+  return null;
+}
 
 /** «14 mar» (o «14 mar 2027» si no es el año en curso); `null` sin fecha. */
 export function shortDate(iso: string | null | undefined, now: Date = new Date()): string | null {

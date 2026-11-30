@@ -12,7 +12,9 @@ import {
   Permissions,
   declaredNote,
   datesText,
+  ARCHIVED_PLAN_TEXT,
   isFinal,
+  needsStartDate,
   leverName,
   shareOfBaseline,
   shareText,
@@ -129,8 +131,9 @@ export interface TransitionRequest {
             <div class="actions" data-testid="detail-transitions">
               @for (s of nextStatuses(); track s) {
                 @if (s !== 'CANCELLED') {
-                  <button type="button" class="btn btn-primary btn-sm" [attr.data-testid]="'to-' + s" [disabled]="saving() || !!block(s)" [attr.aria-describedby]="block(s) ? 'why-' + s : null" (click)="move.emit({ initiative: initiative(), status: s })">Pasar a «{{ statusText[s] }}»</button>
-                  @if (block(s); as why) { <p class="why" [id]="'why-' + s">{{ why }}</p> }
+                  <button type="button" class="btn btn-primary btn-sm" [attr.data-testid]="'to-' + s" [disabled]="saving() || !!block(s)" [attr.aria-describedby]="block(s) || needsDate(s) ? 'why-' + s : null" (click)="move.emit({ initiative: initiative(), status: s })">Pasar a «{{ statusText[s] }}»</button>
+                  @if (block(s); as why) { <p class="why" [id]="'why-' + s" data-testid="why">{{ why }}</p> }
+                  @else if (needsDate(s)) { <p class="why" [id]="'why-' + s" data-testid="why-date">Al confirmar te pedimos la fecha de inicio.</p> }
                 }
               }
               @if (nextStatuses().includes('CANCELLED')) {
@@ -147,7 +150,7 @@ export interface TransitionRequest {
             }
           </section>
         } @else if (!canManage()) {
-          <p class="small muted" data-testid="detail-readonly">Solo puedes ver esta iniciativa. Pide a quien gestione el plan que la cambie.</p>
+          <p class="small muted" data-testid="detail-readonly">{{ readOnlyReason() ?? 'Solo puedes ver esta iniciativa.' }}{{ archived() ? '' : ' Pide a quien gestione el plan que la cambie.' }}</p>
         }
       </div>
 
@@ -170,6 +173,8 @@ export class InitiativeDetailComponent {
   readonly perms = input.required<Permissions>();
   /** Se puede editar (rol y plan no archivado). */
   readonly canEdit = input(false);
+  /** Por qué no se puede cambiar (plan archivado o rol de solo lectura), dicho en la pantalla. */
+  readonly readOnlyReason = input<string | null>(null);
   readonly saving = input(false);
   readonly error = input<string | null>(null);
   readonly conflict = input(false);
@@ -188,6 +193,7 @@ export class InitiativeDetailComponent {
   protected readonly reason = signal('');
   protected readonly reasonError = signal(false);
 
+  protected readonly archived = computed(() => this.readOnlyReason() === ARCHIVED_PLAN_TEXT);
   protected readonly canManage = computed(() => this.perms().canManage);
   protected readonly nextStatuses = computed(() => NEXT_STATUSES[this.initiative().status]);
   protected readonly final = computed(() => isFinal(this.initiative().status));
@@ -219,6 +225,7 @@ export class InitiativeDetailComponent {
 
   protected tonnes = (kg: number): string => tonnesText(kg);
   protected share = (kg: number): string => shareText(shareOfBaseline(kg, this.baselineKg()));
+  protected needsDate = (status: InitiativeStatus): boolean => needsStartDate(this.initiative(), status);
   protected block = (status: InitiativeStatus): string | null => transitionBlock(this.initiative(), status, this.perms());
 
   protected confirmCancel(): void {

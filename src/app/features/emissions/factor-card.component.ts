@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, linkedSignal, viewChildren } from '@angular/core';
 import { ResourceStateComponent } from '../../shared/ui/resource-state.component';
 import { CardHeadComponent } from './card-head.component';
 import { EmissionsFacade } from './emissions.facade';
@@ -40,9 +40,11 @@ import { GlyphComponent } from './glyph.component';
     dt { display: flex; align-items: center; gap: 5px; flex: none; font-weight: 600; color: var(--c-mu); }
     dd { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin: 0; min-width: 0; overflow: hidden; overflow-wrap: anywhere; line-height: 1.3; color: var(--c-head); }
     @media (prefers-reduced-motion: no-preference) {
-      .swap { animation: swap 0.2s ease-out both; }
+      .swap.a { animation: swap-a 0.2s ease-out both; }
+      .swap.b { animation: swap-b 0.2s ease-out both; }
     }
-    @keyframes swap { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    @keyframes swap-a { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    @keyframes swap-b { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
     @media (prefers-reduced-motion: reduce) { .thumb, .seg button { transition: none; } }
     @container factor (max-width: 419px) { .hero { grid-template-columns: 1fr; gap: 8px; } .hero::before { display: none; } }
     @container factor (max-width: 380px) { dl { grid-template-columns: minmax(0, 1fr); } }
@@ -67,18 +69,16 @@ import { GlyphComponent } from './glyph.component';
             <div class="hero">
               <app-glyph class="pump" name="pump" />
               <div class="main" aria-live="polite" data-testid="factor-live">
-                @for (current of [factor.fuelCode]; track current) {
-                  <div class="swap">
-                    @if (value(); as v) {
-                      <p class="value" data-testid="factor-value">{{ v }}</p>
-                      <p class="unit" data-testid="factor-unit">{{ unit() }}</p>
-                    }
-                    <p class="meta">
-                      <span data-testid="factor-name">{{ factor.name }}</span>
-                      @if (factor.status !== 'VERIFIED') { <span class="badge" [class]="view().badge" data-testid="factor-status">{{ view().label }}</span> }
-                    </p>
-                  </div>
-                }
+                <div class="swap" [class.a]="swapTurn() % 2 === 0" [class.b]="swapTurn() % 2 === 1">
+                  @if (value(); as v) {
+                    <p class="value" data-testid="factor-value">{{ v }}</p>
+                    <p class="unit" data-testid="factor-unit">{{ unit() }}</p>
+                  }
+                  <p class="meta">
+                    <span data-testid="factor-name">{{ factor.name }}</span>
+                    @if (factor.status !== 'VERIFIED') { <span class="badge" [class]="view().badge" data-testid="factor-status">{{ view().label }}</span> }
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -108,6 +108,8 @@ export class FactorCardComponent {
   protected readonly unit = computed(() => this.facade.factor()?.unitLabel || unitLabel(this.facade.factor()?.unit ?? ''));
   protected readonly count = computed(() => this.facade.fuels.data()?.length ?? 1);
   protected readonly index = computed(() => Math.max(0, (this.facade.fuels.data() ?? []).findIndex((f) => f.fuelCode === this.facade.factor()?.fuelCode)));
+  /** Sube de uno en uno cada vez que cambia el combustible: alterna dos animaciones idénticas para repetir el movimiento sin recrear el DOM (NG0956). */
+  protected readonly swapTurn = linkedSignal<string | undefined, number>({ source: () => this.facade.factor()?.fuelCode, computation: (_, previous) => (previous ? previous.value + 1 : 0) });
   protected readonly hasSource = computed(() => {
     const f = this.facade.factor();
 

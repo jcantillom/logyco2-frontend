@@ -438,6 +438,8 @@ export interface InitiativeChanges extends Partial<Omit<InitiativeDraft, 'leverC
 export interface InitiativeTransition {
   readonly status: InitiativeStatus;
   readonly note?: string;
+  /** Versión de la fila que se vio; si cambió, el servidor responde `ROW_VERSION_CONFLICT`. Sin ella no se compara. */
+  readonly rowVersion?: number;
 }
 
 export interface PathwayPoint {

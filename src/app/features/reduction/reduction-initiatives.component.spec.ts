@@ -23,6 +23,7 @@ import { InitiativeDto, LeverDto, PlanDto } from '../../infrastructure/dto/reduc
 import { REDUCED_MOTION } from '../reports/reports-motion';
 import { ESTIMATE_DEBOUNCE_MS } from './reduction-initiative-form.component';
 import { ReductionComponent } from './reduction.component';
+import { todayBogota } from './reduction-initiatives.view';
 import { REDUCTION_TABS } from './reduction.tabs';
 
 const ok = (data: unknown): { data: unknown; meta: object } => ({
@@ -81,6 +82,7 @@ describe('ReductionInitiativesComponent (pestaña Iniciativas)', () => {
   async function answerRefresh(list: InitiativeDto[] = LIST, plan: PlanDto = planDto()): Promise<void> {
     await settle();
     for (const r of http.match((x) => x.method === 'GET' && x.url.startsWith(PLAN_URL))) {
+      if (r.cancelled) continue; // la recarga repetida de las versiones de la línea base cancela la anterior
       const path = r.request.url.slice(PLAN_URL.length);
 
       r.flush(ok(path === '' ? plan : path === '/initiatives' ? list : path.startsWith('/baseline') ? baselineVersionsDto() : path.startsWith('/pathway') ? pathwayDto() : path.startsWith('/progress') ? progressDto() : initiativeDetailDto()));
@@ -222,13 +224,200 @@ describe('ReductionInitiativesComponent (pestaña Iniciativas)', () => {
       expect(document.activeElement).toBe(q('[data-testid="card-i2"] .open'));
     });
 
-    it('no deja poner en marcha una iniciativa sin fecha de inicio y dice por qué', async () => {
+    it('una iniciativa sin fecha de inicio ya no tiene un botón muerto: «Mover» abre «Poner en marcha» sin enviar nada todavía', async () => {
       await open({ list: [initiativeDto({ id: 'p1', name: 'Sin fecha', status: 'PLANNED', start_date: null })] });
 
       const button = q<HTMLButtonElement>('[data-testid="card-p1"] [data-testid="card-move"]')!;
 
-      expect(button.disabled).toBeTrue();
-      expect(button.title).toContain('fecha de inicio');
+      expect(button.disabled).toBeFalse();
+      expect(q('[data-testid="card-p1"] [data-testid="card-why"]')).toBeNull();
+      button.click();
+      await settle();
+
+      const dialog = q<HTMLDialogElement>('[data-testid="start-dialog"]')!;
+
+      expect(dialog.open).toBeTrue();
+      expect(text('[data-testid="start-name"]')).toBe('Sin fecha');
+      expect(text('[data-testid="start-help"]')).toBe('La reducción empieza a contar desde esta fecha.');
+      expect(q<HTMLInputElement>('[data-testid="start-date"]')!.value).toBe(todayBogota());
+      expect(q('[data-testid="start-accepts"]')).toBeNull();
+      expect(document.activeElement).toBe(q('#sd-title'));
+      expect(http.match((r) => r.method !== 'GET').length).toBe(0);
+    });
+
+    describe('poner en marcha: fecha de inicio', () => {
+      const NO_DATE = (extra: Partial<InitiativeDto> = {}): InitiativeDto[] => [initiativeDto({ id: 'p1', name: 'Sin fecha', status: 'PLANNED', start_date: null, ...extra })];
+      const startFrom = async (list: InitiativeDto[], roles?: string[]): Promise<void> => {
+        await open({ list, roles });
+        q('[data-testid="card-p1"] [data-testid="card-move"]')!.click();
+        await settle();
+      };
+      const setDate = (value: string): void => {
+        const input = q<HTMLInputElement>('[data-testid="start-date"]')!;
+
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture.detectChanges();
+      };
+      const confirm = async (): Promise<void> => {
+        q('[data-testid="start-confirm"]')!.click();
+        await settle();
+      };
+
+      it('valida la fecha antes de enviar: vacía, después del fin o con una rampa que no cabe en el efecto, y muestra el error en el campo', async () => {
+        await startFrom(NO_DATE({ end_date: '2026-06-01', effect_end_date: '2026-12-31', ramp_months: 6 }));
+        setDate('');
+        await confirm();
+        expect(text('[data-testid="start-date-error"]')).toBe('Elige la fecha en que arranca.');
+        expect(q('[data-testid="start-date"]')!.getAttribute('aria-invalid')).toBe('true');
+
+        setDate('2026-07-01');
+        await settle();
+        expect(text('[data-testid="start-date-error"]')).toContain('posterior al fin de la iniciativa');
+
+        await confirm();
+        expect(http.match((r) => r.method !== 'GET').length).toBe(0);
+        expect(q<HTMLDialogElement>('[data-testid="start-dialog"]')!.open).toBeTrue();
+      });
+
+      it('al confirmar guarda la fecha (PATCH con la versión vista) y luego pasa el estado (POST con la versión NUEVA); cierra, avisa y deja el foco en la ficha', async () => {
+        await startFrom(NO_DATE());
+        setDate('2026-07-01');
+        await confirm();
+
+        const patch = http.expectOne(`${PLAN_URL}/initiatives/p1`);
+
+        expect(patch.request.method).toBe('PATCH');
+        expect(patch.request.body).toEqual({ row_version: 1, start_date: '2026-07-01' });
+        expect(http.match((r) => r.method === 'POST').length).toBe(0);
+        patch.flush(ok(initiativeDto({ id: 'p1', status: 'PLANNED', start_date: '2026-07-01', row_version: 2 })));
+        await settle();
+
+        const post = http.expectOne(`${PLAN_URL}/initiatives/p1/transition`);
+
+        expect(post.request.method).toBe('POST');
+        expect(post.request.body).toEqual({ status: 'IN_PROGRESS', row_version: 2 });
+        post.flush(ok(initiativeDto({ id: 'p1', status: 'IN_PROGRESS', start_date: '2026-07-01', row_version: 3 })));
+        await answerRefresh(NO_DATE({ status: 'IN_PROGRESS', start_date: '2026-07-01', row_version: 3 }));
+        await settle();
+
+        expect(q('[data-testid="start-dialog"]')).toBeNull();
+        expect(text('[data-testid="announce"]')).toBe('«Sin fecha» pasó a En marcha.');
+        expect(q('[data-testid="col-IN_PROGRESS"] [data-testid="card-p1"]')).not.toBeNull();
+        expect(document.activeElement).toBe(q('[data-testid="card-p1"] .open'));
+      });
+
+      it('si la fecha se guardó pero el cambio de estado falla, muestra el error dentro, deja la fecha guardada y al reintentar solo envía el POST con la versión vigente', async () => {
+        await startFrom(NO_DATE());
+        setDate('2026-07-01');
+        await confirm();
+        http.expectOne(`${PLAN_URL}/initiatives/p1`).flush(ok(initiativeDto({ id: 'p1', start_date: '2026-07-01', row_version: 2 })));
+        await settle();
+        http.expectOne(`${PLAN_URL}/initiatives/p1/transition`).flush({ error: { code: 'INITIATIVE_INPUT_INVALID', message: 'Una iniciativa en marcha necesita su fecha de inicio.' } }, { status: 422, statusText: 'Unprocessable Entity' });
+        await answerRefresh(NO_DATE({ start_date: '2026-07-01', row_version: 2 }));
+        await settle();
+
+        expect(q<HTMLDialogElement>('[data-testid="start-dialog"]')!.open).toBeTrue();
+        expect(text('[data-testid="start-error"]')).toContain('Los datos de la iniciativa no son válidos');
+        expect(q<HTMLInputElement>('[data-testid="start-date"]')!.value).toBe('2026-07-01');
+        expect((q('[data-testid="start-confirm"]') as HTMLButtonElement).disabled).toBeFalse();
+
+        await confirm();
+        expect(http.match((r) => r.method === 'PATCH').length).toBe(0);
+
+        const retry = http.expectOne(`${PLAN_URL}/initiatives/p1/transition`);
+
+        expect(retry.request.body).toEqual({ status: 'IN_PROGRESS', row_version: 2 });
+        retry.flush(ok(initiativeDto({ id: 'p1', status: 'IN_PROGRESS', start_date: '2026-07-01', row_version: 3 })));
+        await answerRefresh(NO_DATE({ status: 'IN_PROGRESS', start_date: '2026-07-01', row_version: 3 }));
+        expect(q('[data-testid="start-dialog"]')).toBeNull();
+      });
+
+      it('un conflicto de versión al guardar la fecha dice que otra persona cambió la iniciativa, recarga lo vigente y no envía el cambio de estado', async () => {
+        await startFrom(NO_DATE());
+        setDate('2026-07-01');
+        await confirm();
+        http.expectOne(`${PLAN_URL}/initiatives/p1`).flush({ error: { code: 'ROW_VERSION_CONFLICT', message: 'x' } }, { status: 409, statusText: 'Conflict' });
+        await settle();
+
+        expect(text('[data-testid="start-error"]')).toContain('Otra persona cambió esta iniciativa');
+        expect(q('[data-testid="conflict-banner"]')).toBeNull();
+        expect(http.match((r) => r.method === 'POST').length).toBe(0);
+        http.expectOne((r) => r.url === `${PLAN_URL}/initiatives`);
+      });
+
+      it('mientras guarda hay una sola acción en vuelo (confirmar queda deshabilitado) y cancelar cierra sin enviar nada', async () => {
+        await startFrom(NO_DATE());
+        await confirm();
+
+        const patch = http.expectOne(`${PLAN_URL}/initiatives/p1`);
+
+        expect((q('[data-testid="start-confirm"]') as HTMLButtonElement).disabled).toBeTrue();
+        await confirm();
+        http.expectNone(`${PLAN_URL}/initiatives/p1`);
+        patch.flush({ error: { code: 'INITIATIVE_INPUT_INVALID', message: 'La fecha de fin no puede ser anterior a la de inicio.' } }, { status: 422, statusText: 'Unprocessable Entity' });
+        await answerRefresh(NO_DATE());
+        expect(text('[data-testid="start-error"]')).toContain('Los datos de la iniciativa no son válidos');
+
+        q('[data-testid="start-cancel"]')!.click();
+        await sleep(20);
+        await settle();
+        expect(q('[data-testid="start-dialog"]')).toBeNull();
+        expect(q('[data-testid="detail-error"]')).toBeNull();
+      });
+
+      it('una medida declarada sin aceptar: el administrador ve que al ponerla en marcha la acepta; el analista ve el motivo escrito en la ficha y no se le abre el diálogo', async () => {
+        const declared = NO_DATE({ lever_code: 'CUSTOM', evidence_kind: 'DECLARED', declared_accepted_at: null, estimate: est('90000', 'DECLARED') });
+
+        await startFrom(declared);
+        expect(text('[data-testid="start-accepts"]')).toContain('la aceptas');
+        http.match(() => true);
+        fixture.destroy();
+        TestBed.resetTestingModule();
+
+        await open({ list: declared, roles: ['ORG_ANALYST'] });
+
+        const button = q<HTMLButtonElement>('[data-testid="card-p1"] [data-testid="card-move"]')!;
+
+        expect(button.disabled).toBeTrue();
+        expect(text('[data-testid="card-p1"] [data-testid="card-why"]')).toBe('Un administrador debe aceptarla');
+        expect(button.getAttribute('aria-describedby')).toBe(q('[data-testid="card-why"]')!.id);
+        expect(button.title).toContain('necesita que un administrador la acepte');
+        expect(q('[data-testid="start-dialog"]')).toBeNull();
+      });
+
+      it('un plan en borrador sí admite mover sus iniciativas (el servidor solo rechaza los archivados)', async () => {
+        await open({ plan: planDto({ status: 'DRAFT' }), list: NO_DATE() });
+
+        expect(q<HTMLButtonElement>('[data-testid="card-p1"] [data-testid="card-move"]')!.disabled).toBeFalse();
+        expect(q('[data-testid="readonly-note"]')).toBeNull();
+      });
+
+      it('desde el detalle: «Pasar a En marcha» sigue habilitado, avisa que pedirá la fecha y abre el mismo diálogo', async () => {
+        await open({ list: NO_DATE() });
+        q('[data-testid="card-p1"] .open')!.click();
+        await settle();
+        http.expectOne(`${PLAN_URL}/initiatives/p1`).flush(ok(initiativeDetailDto({ id: 'p1', status: 'PLANNED', start_date: null })));
+        await settle();
+
+        expect((q('[data-testid="to-IN_PROGRESS"]') as HTMLButtonElement).disabled).toBeFalse();
+        expect(text('[data-testid="why-date"]')).toBe('Al confirmar te pedimos la fecha de inicio.');
+        q('[data-testid="to-IN_PROGRESS"]')!.click();
+        await settle();
+        expect(q<HTMLDialogElement>('[data-testid="start-dialog"]')!.open).toBeTrue();
+        http.match(() => true);
+      });
+
+      it('el detalle dice por qué no se puede cambiar: el motivo del rol queda escrito', async () => {
+        await open({ roles: ['ORG_VIEWER'] });
+        q('[data-testid="card-i2"] .open')!.click();
+        await settle();
+        http.expectOne(`${PLAN_URL}/initiatives/i2`).flush(ok(initiativeDetailDto({ id: 'i2' })));
+        await settle();
+
+        expect(text('[data-testid="detail-readonly"]')).toContain('Tu rol solo permite ver las iniciativas.');
+        http.match(() => true);
+      });
     });
 
     it('una medida declarada sin aceptar la mueve un administrador; un analista ve el motivo', async () => {
@@ -238,6 +427,7 @@ describe('ReductionInitiativesComponent (pestaña Iniciativas)', () => {
 
       expect(analyst.disabled).toBeTrue();
       expect(analyst.title).toContain('administrador');
+      expect(text('[data-testid="card-i5"] [data-testid="card-why"]')).toBe('Un administrador debe aceptarla');
       http.match(() => true);
       fixture.destroy();
       TestBed.resetTestingModule();
@@ -687,6 +877,46 @@ describe('ReductionInitiativesComponent (pestaña Iniciativas)', () => {
           fixture.destroy();
           TestBed.resetTestingModule();
         }
+      });
+    }
+
+    const LONG_NAME = 'Renovación gradual de la flota de tractocamiones hacia motores de gas natural vehicular en rutas troncales de larga distancia';
+
+    for (const innerHeight of [700, 800, 1000, 1200]) {
+      it(`nombres largos a ${innerHeight - 94} px de alto útil: el título se parte en 2 líneas (1 en el nivel compacto), conserva el nombre completo en title, nada se corta y todo cabe sin scroll`, async () => {
+        const long = many(24).map((d, i) => ({ ...d, name: `${LONG_NAME} ${i + 1}`, ...(i === 1 ? { lever_code: 'CUSTOM', evidence_kind: 'DECLARED' as const, declared_accepted_at: null } : {}) }));
+
+        await open({ list: long, roles: ['ORG_ANALYST'] });
+        await mount(innerHeight - 94, 988);
+        fits(`Tablero largo ${innerHeight}`);
+
+        const lines = innerHeight - 94 < 640 ? '1' : '2';
+        const titles = all('app-initiative-card .open');
+
+        expect(titles.length).toBeGreaterThan(0);
+        for (const t of titles) {
+          expect(getComputedStyle(t).getPropertyValue('-webkit-line-clamp')).toBe(lines);
+          expect(t.getAttribute('title')).toContain(LONG_NAME);
+          expect(t.getBoundingClientRect().height).toBeLessThanOrEqual(Number(lines) * 18 + 1);
+          expect(t.getBoundingClientRect().height).withContext('el título no se aplasta').toBeGreaterThanOrEqual(Number(lines) * 17 - 1);
+        }
+        // Ninguna ficha corta su contenido por dentro (el motivo escrito de las bloqueadas incluido).
+        for (const card of all('app-initiative-card article')) expect(card.scrollHeight).withContext(`${innerHeight} ficha ${card.dataset['cardId']}`).toBeLessThanOrEqual(card.clientHeight + 1);
+        for (const why of all('[data-testid="card-why"]')) expect(why.scrollWidth).withContext('motivo cortado').toBeLessThanOrEqual(why.clientWidth + 1);
+
+        q('[data-testid="view-timeline"]')!.click();
+        await settle();
+        await sleep(60);
+        await settle();
+        fits(`Línea de tiempo larga ${innerHeight}`);
+        expect(all('.tl-row button.open').map((b) => b.getAttribute('title')).filter((t) => !(t ?? '').includes(LONG_NAME))).withContext('títulos de la línea de tiempo').toEqual([]);
+
+        q('[data-testid="view-list"]')!.click();
+        await settle();
+        await sleep(60);
+        await settle();
+        fits(`Lista larga ${innerHeight}`);
+        expect(all('tbody tr .open').map((b) => b.getAttribute('title')).filter((t) => !(t ?? '').includes(LONG_NAME))).withContext('títulos de la lista').toEqual([]);
       });
     }
 

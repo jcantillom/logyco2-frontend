@@ -164,13 +164,18 @@ describe('FactorCardComponent', () => {
     render(factorDto());
     const css = Array.from(document.querySelectorAll('style')).map((s) => s.textContent ?? '').find((c) => c.includes('.thumb') && c.includes('@keyframes'))!;
     const allowed = css.indexOf('prefers-reduced-motion: no-preference');
-    const frame = css.match(/@keyframes [\w-]*swap \{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/)![0];
+    // Dos animaciones idénticas (a/b) que se alternan para repetir el fundido sin recrear el DOM (NG0956).
+    const frames = css.match(/@keyframes [\w-]*swap-[ab] \{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g) ?? [];
 
     expect(allowed).toBeGreaterThan(-1);
-    expect(css.search(/animation:[^;]*swap/)).toBeGreaterThan(allowed);
-    expect(frame).toMatch(/opacity/);
-    expect(frame).toMatch(/transform/);
-    expect(frame).not.toMatch(/\b(left|top|width|height|margin)\s*:/);
+    expect(frames.length).toBe(2);
+    expect(css.search(/animation:[^;]*swap-a/)).toBeGreaterThan(allowed);
+    expect(css.search(/animation:[^;]*swap-b/)).toBeGreaterThan(allowed);
+    for (const frame of frames) {
+      expect(frame).toMatch(/opacity/);
+      expect(frame).toMatch(/transform/);
+      expect(frame).not.toMatch(/\b(left|top|width|height|margin)\s*:/);
+    }
     expect(css).not.toMatch(/@keyframes [\w-]*(?:draw|rise)/);
   });
 

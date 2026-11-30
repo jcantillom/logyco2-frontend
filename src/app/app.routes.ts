@@ -129,15 +129,19 @@ export const routes: Routes = [
           return router.createUrlTree(['/cargas'], { queryParams: { revisar: 'duplicados', ...(typeof importFileId === 'string' && importFileId ? { import_file_id: importFileId } : {}) } });
         },
       },
+      // El enlace anterior (cuando era «Próximamente») sigue llegando a la pantalla real.
+      { path: 'analisis', pathMatch: 'full', redirectTo: 'analisis-emisiones' },
       {
-        path: 'analisis',
+        path: 'analisis-emisiones',
         data: {
           breadcrumb: 'Análisis de emisiones',
           title: 'Análisis de emisiones',
-          description: 'Identificará qué vehículos, combustibles, rutas y operaciones generan mayor impacto, para pasar del resultado general a las causas concretas.',
+          description: 'Identifica de dónde provienen las emisiones y qué factores las están impulsando: combustibles, rutas y configuraciones de vehículo.',
+          wide: true,
+          fit: true,
         },
         canActivate: [permissionGuard('indicators:read')],
-        loadComponent: () => import('./features/system/coming-soon.component').then((m) => m.ComingSoonComponent),
+        loadComponent: () => import('./features/emissions-analysis/emissions-analysis.component').then((m) => m.EmissionsAnalysisComponent),
       },
       {
         path: 'ayuda',

@@ -518,7 +518,7 @@ export function toInitiativeChangesBody(changes: InitiativeChanges): Record<stri
   return defined({ ...toInitiativeFields(changes), row_version: changes.rowVersion });
 }
 
-export const toTransitionBody = (transition: InitiativeTransition): Record<string, unknown> => defined({ status: transition.status, note: transition.note });
+export const toTransitionBody = (transition: InitiativeTransition): Record<string, unknown> => defined({ status: transition.status, note: transition.note, row_version: transition.rowVersion });
 
 function toInitiativeFields(source: Partial<InitiativeDraft>): Record<string, unknown> {
   return {

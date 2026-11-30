@@ -3,6 +3,7 @@ import { Initiative, InitiativeStatus, LeverCategory } from '../../domain/models
 import { InitiativeCardComponent } from './reduction-initiative-card.component';
 import { InitiativeDetailComponent, TransitionRequest } from './reduction-initiative-detail.component';
 import { InitiativeFormComponent } from './reduction-initiative-form.component';
+import { InitiativeStartDialogComponent } from './reduction-initiative-start-dialog.component';
 import { ReductionStateComponent } from './reduction-state.component';
 import {
   ALL_STATUSES,
@@ -40,6 +41,12 @@ import {
   tonnesText,
   transitionBlock,
   CONFLICT_TEXT,
+  DECLARED_NEEDS_ADMIN,
+  DECLARED_NEEDS_ADMIN_SHORT,
+  isUnacceptedDeclared,
+  needsStartDate,
+  readOnlyReason,
+  todayBogota,
 } from './reduction-initiatives.view';
 import { ReductionFrame } from './reduction.frame';
 import { ReductionPlanFacade } from './reduction.facade';
@@ -60,7 +67,7 @@ const DOT: Readonly<Record<InitiativeStatus, string>> = { IDEA: 'var(--c-gray-40
  */
 @Component({
   selector: 'app-reduction-initiatives',
-  imports: [InitiativeCardComponent, InitiativeDetailComponent, InitiativeFormComponent, ReductionStateComponent],
+  imports: [InitiativeCardComponent, InitiativeDetailComponent, InitiativeFormComponent, InitiativeStartDialogComponent, ReductionStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     REDUCTION_STYLES,
@@ -103,7 +110,7 @@ const DOT: Readonly<Record<InitiativeStatus, string>> = { IDEA: 'var(--c-gray-40
       .pager .btn { min-height: 26px; padding: 0 9px; }
       /* Línea de tiempo */
       .tl { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; padding: 8px 12px; }
-      .tl-axis, .tl-row { display: grid; grid-template-columns: minmax(130px, 22%) minmax(0, 1fr); gap: 10px; align-items: center; }
+      .tl-axis, .tl-row { display: grid; grid-template-columns: minmax(150px, 30%) minmax(0, 1fr); gap: 10px; align-items: center; }
       .tl-axis { flex: none; height: ${TL_AXIS_PX}px; border-bottom: 1px solid var(--c-bd); font-size: 0.75rem; color: var(--c-mu); }
       .track { position: relative; height: 100%; min-width: 0; }
       .tick { position: absolute; top: 50%; transform: translateY(-50%); white-space: nowrap; }
@@ -162,7 +169,7 @@ const DOT: Readonly<Record<InitiativeStatus, string>> = { IDEA: 'var(--c-gray-40
           @if (canEdit()) {
             <div><button type="button" class="btn btn-primary" data-testid="new-initiative" (click)="openCreate(null)">Crear mi primera iniciativa</button></div>
           } @else {
-            <p class="small muted" data-testid="empty-readonly">Tu rol solo permite ver el plan. Pide a un analista o a un administrador que cree la primera iniciativa.</p>
+            <p class="small muted" data-testid="empty-readonly">{{ archived() ? readOnly() : 'Tu rol solo permite ver el plan. Pide a un analista o a un administrador que cree la primera iniciativa.' }}</p>
           }
           @if (computable().length > 0) {
             <h3 class="group-label">Medidas que se calculan con tus viajes</h3>
@@ -216,7 +223,7 @@ const DOT: Readonly<Record<InitiativeStatus, string>> = { IDEA: 'var(--c-gray-40
           }
           <span class="grow"></span>
           @if (canEdit()) { <button type="button" class="btn btn-primary btn-sm" data-testid="new-initiative" (click)="openCreate(null)">Nueva iniciativa</button> }
-          @else { <span class="small muted" data-testid="readonly-note">Solo lectura: tu rol no gestiona iniciativas.</span> }
+          @else { <span class="small muted" data-testid="readonly-note">Solo lectura: {{ archived() ? 'el plan está archivado y no admite cambios.' : 'tu rol no gestiona iniciativas.' }}</span> }
         </div>
 
         <div class="content" id="ini-content" tabindex="-1" #content>
@@ -231,7 +238,7 @@ const DOT: Readonly<Record<InitiativeStatus, string>> = { IDEA: 'var(--c-gray-40
                       <h3 [id]="'col-' + col"><i></i>{{ statusText[col] }} <span class="n">{{ byStatus()[col].length }}</span></h3>
                       <ul class="col-list" data-fit [attr.aria-labelledby]="'col-' + col">
                         @for (i of colItems(col); track i.id) {
-                          <li><app-initiative-card [initiative]="i" [leverLabel]="name(i)" [category]="category(i)" [baselineKg]="baselineKg()" [tier]="frame.tier()" [canMove]="canEdit()" [blocked]="blockOf(i)" (open)="openDetail($event)" (move)="move($event.initiative, $event.status)" /></li>
+                          <li><app-initiative-card [initiative]="i" [leverLabel]="name(i)" [category]="category(i)" [baselineKg]="baselineKg()" [tier]="frame.tier()" [canMove]="canEdit()" [blocked]="blockOf(i)" [blockedShort]="blockShortOf(i)" (open)="openDetail($event)" (move)="move($event.initiative, $event.status)" /></li>
                         } @empty { <li class="empty">Nada en este estado.</li> }
                       </ul>
                       <div class="pager">
@@ -252,7 +259,7 @@ const DOT: Readonly<Record<InitiativeStatus, string>> = { IDEA: 'var(--c-gray-40
                     <ul class="tl-rows" data-fit>
                       @for (r of timelineRows(); track r.initiative.id) {
                         <li class="tl-row" [style.--dot]="dot[r.initiative.status]">
-                          <button type="button" class="open" aria-haspopup="dialog" [attr.data-testid]="'tl-' + r.initiative.id" (click)="openDetail(r.initiative)">{{ r.initiative.name }}<small>{{ r.text }}</small></button>
+                          <button type="button" class="open" aria-haspopup="dialog" [attr.data-testid]="'tl-' + r.initiative.id" [title]="r.initiative.name + ' · ' + r.text" (click)="openDetail(r.initiative)">{{ r.initiative.name }}<small>{{ r.text }}</small></button>
                           <div class="track" aria-hidden="true">
                             @if (t.today !== null) { <span class="today" [style.left.%]="t.today"></span> }
                             <span class="tb" [class.open]="r.bar.open" [style.left.%]="r.bar.left" [style.width.%]="r.bar.width"><span class="ramp" [style.width.%]="r.bar.rampWidth"></span></span>
@@ -279,7 +286,7 @@ const DOT: Readonly<Record<InitiativeStatus, string>> = { IDEA: 'var(--c-gray-40
                   <div class="table-wrap" data-fit>
                     <table>
                       <caption class="sr-only">Iniciativas del plan; ordena con los encabezados.</caption>
-                      <colgroup><col style="width:26%" /><col style="width:17%" /><col style="width:12%" /><col style="width:13%" /><col style="width:10%" /><col style="width:12%" /><col style="width:10%" /></colgroup>
+                      <colgroup><col style="width:32%" /><col style="width:15%" /><col style="width:11%" /><col style="width:12%" /><col style="width:9%" /><col style="width:10%" /><col style="width:11%" /></colgroup>
                       <thead>
                         <tr>
                           <th scope="col" [attr.aria-sort]="ariaSort('name')"><button type="button" data-testid="sort-name" (click)="sortBy('name')">Iniciativa{{ arrow('name') }}</button></th>
@@ -294,10 +301,10 @@ const DOT: Readonly<Record<InitiativeStatus, string>> = { IDEA: 'var(--c-gray-40
                       <tbody>
                         @for (i of listRows(); track i.id) {
                           <tr [attr.data-testid]="'row-' + i.id">
-                            <td><button type="button" class="open" aria-haspopup="dialog" (click)="openDetail(i)">{{ i.name }}</button>@if (i.estimateStale) { <span class="stale-flag">Por reestimar</span> }</td>
-                            <td>{{ name(i) }}</td>
+                            <td><button type="button" class="open" aria-haspopup="dialog" [title]="i.name" (click)="openDetail(i)">{{ i.name }}</button>@if (i.estimateStale) { <span class="stale-flag">Por reestimar</span> }</td>
+                            <td [title]="name(i)">{{ name(i) }}</td>
                             <td [style.--dot]="dot[i.status]"><span class="chip"><i></i>{{ statusText[i.status] }}</span></td>
-                            <td>{{ i.ownerLabel || '—' }}</td>
+                            <td [title]="i.ownerLabel || ''">{{ i.ownerLabel || '—' }}</td>
                             <td>{{ shortStart(i) }}</td>
                             <td class="num">{{ kgText(i) }}</td>
                             <td>{{ evidenceText[i.evidenceKind] }}</td>
@@ -327,8 +334,11 @@ const DOT: Readonly<Record<InitiativeStatus, string>> = { IDEA: 'var(--c-gray-40
       }
       @if (detailInitiative(); as d) {
         <app-initiative-detail
-          [initiative]="d" [detail]="detailData()" [levers]="levers()" [baselineKg]="baselineKg()" [perms]="perms()" [canEdit]="canEdit()" [saving]="facade.saving()" [error]="detailError()" [conflict]="conflict()"
+          [initiative]="d" [detail]="detailData()" [levers]="levers()" [baselineKg]="baselineKg()" [perms]="perms()" [canEdit]="canEdit()" [readOnlyReason]="readOnly()" [saving]="facade.saving()" [error]="detailError()" [conflict]="conflict()"
           (closed)="closeDetail()" (edit)="editFromDetail($event)" (move)="onMove($event)" (reestimate)="reestimate($event)" />
+      }
+      @if (starting(); as s) {
+        <app-initiative-start-dialog [initiative]="s" [today]="today" [accepts]="isUnacceptedDeclared(s)" [saving]="facade.saving()" [error]="startError()" (confirmed)="confirmStart($event)" (closed)="closeStart()" />
       }
     </app-reduction-state>
   `,
@@ -356,6 +366,10 @@ export class ReductionInitiativesComponent {
   protected readonly tlPageIdx = signal(0);
   protected readonly form = signal<FormMode | null>(null);
   protected readonly openId = signal<string | null>(null);
+  /** La iniciativa para la que se pide la fecha de inicio («Poner en marcha»). */
+  protected readonly startingId = signal<string | null>(null);
+  protected readonly today = todayBogota();
+  protected readonly isUnacceptedDeclared = isUnacceptedDeclared;
   protected readonly announcement = signal('');
   /** Alto (px) de la región que reparte cada vista, medido; 0 = aún no se midió. */
   protected readonly fitPx = signal(0);
@@ -365,6 +379,8 @@ export class ReductionInitiativesComponent {
   protected readonly all = computed(() => this.facade.initiatives.data() ?? []);
   protected readonly levers = computed(() => this.facade.levers.data() ?? []);
   protected readonly canEdit = computed(() => this.facade.canManage() && this.facade.plan.data()?.status !== 'ARCHIVED');
+  protected readonly archived = computed(() => this.facade.plan.data()?.status === 'ARCHIVED');
+  protected readonly readOnly = computed(() => readOnlyReason(this.facade.plan.data()?.status, this.facade.canManage()));
   protected readonly perms = computed(() => ({ canManage: this.canEdit(), canApprove: this.facade.canApprove() }));
   protected readonly summary = computed(() => summarize(this.all()));
   protected readonly baselineKg = computed(() => {
@@ -418,11 +434,21 @@ export class ReductionInitiativesComponent {
   protected readonly computable = computed(() => groupLevers(this.levers().filter((l) => l.computable && l.formulaType !== 'NOT_COMPUTABLE_V1' && l.formulaType !== 'MANUAL_KG')).flatMap((g) => g.levers));
 
   protected readonly conflict = computed(() => isVersionConflict(this.facade.actionError()));
-  protected readonly conflictBanner = computed(() => this.conflict() && !this.openId() && !this.form());
+  protected readonly conflictBanner = computed(() => this.conflict() && !this.openId() && !this.form() && !this.startingId());
   protected readonly detailError = computed(() => {
     const e = this.facade.actionError();
 
-    return e && this.openId() ? e.message : null;
+    return e && this.openId() && !this.startingId() ? e.message : null;
+  });
+  protected readonly starting = computed(() => {
+    const id = this.startingId();
+
+    return id ? (this.all().find((i) => i.id === id) ?? null) : null;
+  });
+  protected readonly startError = computed(() => {
+    const e = this.facade.actionError();
+
+    return e && this.startingId() ? (this.conflict() ? CONFLICT_TEXT : e.message) : null;
   });
   protected readonly detailInitiative = computed(() => {
     const id = this.openId();
@@ -460,6 +486,7 @@ export class ReductionInitiativesComponent {
 
         this.announcement.set(`«${move.name}» pasó a ${INITIATIVE_STATUS_TEXT[move.status]}.`);
         this.openId.set(null);
+        this.startingId.set(null);
         // La tarjeta aparece en su nueva columna cuando llega la lista vigente: el foco se pone entonces.
         this.focusTarget.set({ id: move.id, status: move.status });
       });
@@ -603,11 +630,35 @@ export class ReductionInitiativesComponent {
     this.facade.closeInitiative();
   }
 
+  protected blockShortOf = (i: Initiative): string | null => (this.blockOf(i) === DECLARED_NEEDS_ADMIN ? DECLARED_NEEDS_ADMIN_SHORT : null);
+
   protected move(initiative: Initiative, status: InitiativeStatus, note?: string): void {
     if (transitionBlock(initiative, status, this.perms())) return;
 
+    // Falta la fecha de inicio: no es un callejón, se pide aquí mismo y se guarda junto con el cambio de estado.
+    if (needsStartDate(initiative, status)) {
+      this.focusTarget.set(null);
+      this.facade.actionError.set(null);
+      this.startingId.set(initiative.id);
+      return;
+    }
+
     this.moving.set({ id: initiative.id, name: initiative.name, status });
     this.facade.transitionInitiative(initiative.id, note ? { status, note } : { status });
+  }
+
+  protected confirmStart(date: string): void {
+    const initiative = this.starting();
+
+    if (!initiative || this.facade.saving()) return;
+
+    this.moving.set({ id: initiative.id, name: initiative.name, status: 'IN_PROGRESS' });
+    this.facade.startInitiative(initiative, date);
+  }
+
+  protected closeStart(): void {
+    this.startingId.set(null);
+    if (!this.facade.saving()) this.facade.actionError.set(null);
   }
 
   protected onMove(request: TransitionRequest): void {

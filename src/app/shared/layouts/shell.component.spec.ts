@@ -478,19 +478,17 @@ describe('ShellComponent: navegación y visibilidad condicionada', () => {
     }
   });
 
-  it('atenúa y rotula «Próximamente» lo que no tiene backend', () => {
+  it('«Análisis de emisiones» y «Mis emisiones» ya tienen pantalla: sin «Próximamente» ni atenuado en el menú', () => {
     const el = render(buildUser());
-    const upload = (): Element => Array.from(el.querySelectorAll('nav a.nav-link')).find((a) => a.textContent!.includes('Análisis de emisiones'))!;
-    expect(upload().classList.contains('soon-item')).toBeTrue();
-    expect(upload().getAttribute('title')).toBe('Próximamente');
-    expect(el.querySelector('nav a.nav-link')!.classList.contains('soon-item')).toBeFalse(); // Resumen
-    expect(upload().getAttribute('aria-label')).toBe('Análisis de emisiones · Próximamente');
-    expect(upload().querySelector('.pill')!.textContent).toBe('Próximamente'); // etiqueta visible en el menú
-    expect(el.querySelector('nav a.nav-link .pill')).not.toBeNull();
-    expect(el.querySelector('nav a.nav-link')!.querySelector('.pill')).toBeNull(); // Resumen no la lleva
-    const mine = Array.from(el.querySelectorAll('nav a.nav-link')).find((a) => a.textContent!.includes('Mis emisiones'))!;
-    expect(mine.classList.contains('soon-item')).toBeFalse(); // «Mis emisiones» ya tiene pantalla
-    expect(mine.querySelector('.pill')).toBeNull();
+    const item = (label: string): Element => Array.from(el.querySelectorAll('nav a.nav-link')).find((a) => a.textContent!.includes(label))!;
+
+    for (const label of ['Análisis de emisiones', 'Mis emisiones']) {
+      expect(item(label).classList.contains('soon-item')).withContext(label).toBeFalse();
+      expect(item(label).querySelector('.pill')).withContext(label).toBeNull();
+      expect(item(label).getAttribute('aria-label')).withContext(label).toBeNull();
+    }
+    expect(item('Análisis de emisiones').getAttribute('href')).toBe('/analisis-emisiones');
+    expect(el.querySelector('nav a.nav-link .pill')).toBeNull(); // hoy ningún ítem de la empresa es «Próximamente»
   });
 
   it('avisa cuando el acceso a la empresa activa se perdió', () => {

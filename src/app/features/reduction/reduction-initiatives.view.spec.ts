@@ -19,7 +19,10 @@ import {
 } from './reduction-initiative-form.model';
 import {
   ALL_STATUSES,
+  ARCHIVED_PLAN_TEXT,
   NEXT_STATUSES,
+  VIEW_ONLY_TEXT,
+  addMonthsIso,
   buildTimeline,
   clampPage,
   countsTowardPlan,
@@ -34,12 +37,16 @@ import {
   isDeclareOnly,
   isFinal,
   isVersionConflict,
+  needsStartDate,
   pageCount,
   pageSlice,
+  readOnlyReason,
   shareOfBaseline,
   shortDate,
   sortInitiatives,
+  startDateProblem,
   summarize,
+  todayBogota,
   tonnesText,
   transitionBlock,
 } from './reduction-initiatives.view';
@@ -68,18 +75,60 @@ describe('transiciones', () => {
     expect(forwardStatus('COMPLETED')).toBeNull();
   });
 
-  it('transitionBlock: salto no permitido, sin permiso de gestión, sin fecha de inicio y medida declarada sin aceptar', () => {
+  it('transitionBlock: salto no permitido, sin permiso de gestión y medida declarada sin aceptar; la falta de fecha de inicio ya NO bloquea (se pide en el momento)', () => {
     const manage = { canManage: true, canApprove: false };
 
     expect(transitionBlock(initiative({ status: 'IDEA' }), 'IN_PROGRESS', manage)).toBe('Ese paso no está permitido.');
     expect(transitionBlock(initiative(), 'IN_PROGRESS', { canManage: false, canApprove: false })).toContain('solo permite ver');
-    expect(transitionBlock(initiative({ startDate: null }), 'IN_PROGRESS', manage)).toContain('fecha de inicio');
+    expect(transitionBlock(initiative({ startDate: null }), 'IN_PROGRESS', manage)).toBeNull();
+    // lo que no se resuelve en el momento (permiso de aprobar) sigue primero, aunque también falte la fecha
+    expect(transitionBlock(initiative({ startDate: null, evidenceKind: 'DECLARED' }), 'IN_PROGRESS', manage)).toContain('administrador');
     expect(transitionBlock(initiative({ evidenceKind: 'DECLARED' }), 'IN_PROGRESS', manage)).toContain('administrador');
     expect(transitionBlock(initiative({ evidenceKind: 'DECLARED' }), 'IN_PROGRESS', { canManage: true, canApprove: true })).toBeNull();
     expect(transitionBlock(initiative({ evidenceKind: 'DECLARED', declaredAcceptedAt: '2026-05-01T00:00:00Z' }), 'IN_PROGRESS', manage)).toBeNull();
     // cancelar nunca exige aprobación
     expect(transitionBlock(initiative({ evidenceKind: 'DECLARED' }), 'CANCELLED', manage)).toBeNull();
     expect(transitionBlock(initiative(), 'IN_PROGRESS', manage)).toBeNull();
+  });
+
+  it('needsStartDate: solo al pasar a «En marcha» sin fecha guardada', () => {
+    expect(needsStartDate(initiative({ startDate: null }), 'IN_PROGRESS')).toBeTrue();
+    expect(needsStartDate(initiative({ startDate: '2026-04-01' }), 'IN_PROGRESS')).toBeFalse();
+    expect(needsStartDate(initiative({ startDate: null }), 'COMPLETED')).toBeFalse();
+    expect(needsStartDate(initiative({ startDate: null }), 'CANCELLED')).toBeFalse();
+  });
+
+  it('readOnlyReason: un plan archivado lo dice aunque el rol gestione; un borrador o activo con rol de gestión no tiene motivo', () => {
+    expect(readOnlyReason('ARCHIVED', true)).toBe(ARCHIVED_PLAN_TEXT);
+    expect(readOnlyReason('ARCHIVED', false)).toBe(ARCHIVED_PLAN_TEXT);
+    expect(readOnlyReason('DRAFT', true)).toBeNull();
+    expect(readOnlyReason('ACTIVE', true)).toBeNull();
+    expect(readOnlyReason('ACTIVE', false)).toBe(VIEW_ONLY_TEXT);
+    expect(readOnlyReason(undefined, false)).toBe(VIEW_ONLY_TEXT);
+  });
+
+  it('todayBogota: el día de Colombia (UTC−5), no el UTC', () => {
+    expect(todayBogota(new Date('2026-06-15T03:30:00Z'))).toBe('2026-06-14');
+    expect(todayBogota(new Date('2026-06-15T05:00:00Z'))).toBe('2026-06-15');
+  });
+
+  it('addMonthsIso: meses calendario y último día cuando el día no existe, como el servidor', () => {
+    expect(addMonthsIso('2026-01-31', 1)).toBe('2026-02-28');
+    expect(addMonthsIso('2026-11-15', 3)).toBe('2027-02-15');
+    expect(addMonthsIso('2026-04-01', 0)).toBe('2026-04-01');
+  });
+
+  it('startDateProblem: las mismas reglas del calendario que el servidor (fecha real, fin, fin del efecto y rampa dentro del efecto)', () => {
+    const none = { endDate: null, effectEndDate: null, rampMonths: 0 };
+
+    expect(startDateProblem(none, '')).toBe('Elige la fecha en que arranca.');
+    expect(startDateProblem(none, '2026-02-31')).toBe('Escribe una fecha válida.');
+    expect(startDateProblem(none, '2026-06-15')).toBeNull();
+    expect(startDateProblem({ ...none, endDate: '2026-06-01' }, '2026-06-15', NOW)).toContain('posterior al fin de la iniciativa');
+    expect(startDateProblem({ ...none, endDate: '2026-06-15' }, '2026-06-15')).toBeNull();
+    expect(startDateProblem({ ...none, effectEndDate: '2026-06-01' }, '2026-06-15', NOW)).toContain('posterior al fin del efecto');
+    expect(startDateProblem({ endDate: null, effectEndDate: '2026-12-31', rampMonths: 6 }, '2026-07-01', NOW)).toContain('La rampa de 6 meses');
+    expect(startDateProblem({ endDate: null, effectEndDate: '2026-12-31', rampMonths: 6 }, '2026-06-30')).toBeNull();
   });
 
   it('la nota de una medida declarada cambia según el rol y si ya fue aceptada', () => {

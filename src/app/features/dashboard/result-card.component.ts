@@ -82,16 +82,19 @@ const BOX = 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9';
       .pill[aria-current='true'] { background: color-mix(in srgb, var(--card-accent) 14%, var(--c-sf)); border-color: color-mix(in srgb, var(--card-accent) 40%, var(--c-sf)); color: var(--c-head); }
       .pill i { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--card-accent); transform: scaleX(0); transform-origin: left; }
       .pill[aria-current='true'] i { transform: scaleX(1); }
-      .pill.running[aria-current='true'] i { animation: fill var(--dur) linear both; }
+      .pill.running[aria-current='true'] i.a { animation: fill-a var(--dur) linear both; }
+      .pill.running[aria-current='true'] i.b { animation: fill-b var(--dur) linear both; }
       .pill:focus-visible, .pause:focus-visible, .retry:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 3px; }
       .pause { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--c-mu); cursor: pointer; }
       .pause:hover { background: var(--c-s3); color: var(--c-head); }
       .pause svg { width: 12px; height: 12px; fill: currentColor; }
       .err { margin: 0; font-size: 0.8rem; color: var(--c-danger); }
       .retry { margin-left: 6px; padding: 0 8px; border: 1px solid var(--c-bd); border-radius: 6px; background: var(--c-sf); color: var(--c-head); font: inherit; font-size: 0.75rem; cursor: pointer; }
-      @media (prefers-reduced-motion: no-preference) { .swap { animation: swap 0.22s ease-out both; } }
-      @keyframes swap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-      @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+      @media (prefers-reduced-motion: no-preference) { .swap.a { animation: swap-a 0.22s ease-out both; } .swap.b { animation: swap-b 0.22s ease-out both; } }
+      @keyframes swap-a { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+      @keyframes swap-b { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+      @keyframes fill-a { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+      @keyframes fill-b { from { transform: scaleX(0); } to { transform: scaleX(1); } }
       @container (max-width: 359px) { .pill .t { display: none; } .pill { width: 28px; height: 10px; padding: 0; } }
       @media (max-width: 560px) { .halves { grid-template-columns: minmax(0, 1fr); } .sep { width: auto; height: 1px; } }
     `,
@@ -115,11 +118,9 @@ const BOX = 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9';
                 <div>
                   <span class="row"><b class="big" data-testid="result-value">{{ fuel.value }}</b><span class="unit" data-testid="result-unit">{{ unit }}</span></span>
                   <div [attr.aria-live]="rotation.live()" aria-atomic="true" data-testid="result-live">
-                    @for (code of [fuel.fuelCode]; track code) {
-                      <div class="swap">
-                        <span class="fuel"><span class="nm" data-testid="result-fuel-name" [attr.title]="fuel.name + (fuel.consumption ? ' · ' + fuel.consumption : '')">{{ fuel.name }}@if (fuel.consumption) { <span data-testid="result-consumption"> · {{ fuel.consumption }}</span> }</span><span class="fk" data-testid="result-total" [attr.title]="'Total de kg CO₂ del periodo, de todos los combustibles'">de {{ totalValue() }} kg</span>@if (fuel.share) { <span class="share" data-testid="result-share" [attr.title]="fuel.share + ' % del total de kg CO₂ del periodo'">{{ fuel.share }} %</span> }</span>
-                      </div>
-                    }
+                    <div class="swap" [class.a]="rotation.cycle() % 2 === 0" [class.b]="rotation.cycle() % 2 === 1">
+                      <span class="fuel"><span class="nm" data-testid="result-fuel-name" [attr.title]="fuel.name + (fuel.consumption ? ' · ' + fuel.consumption : '')">{{ fuel.name }}@if (fuel.consumption) { <span data-testid="result-consumption"> · {{ fuel.consumption }}</span> }</span><span class="fk" data-testid="result-total" [attr.title]="'Total de kg CO₂ del periodo, de todos los combustibles'">de {{ totalValue() }} kg</span>@if (fuel.share) { <span class="share" data-testid="result-share" [attr.title]="fuel.share + ' % del total de kg CO₂ del periodo'">{{ fuel.share }} %</span> }</span>
+                    </div>
                   </div>
                 </div>
                 @if (items().length > 1) {
@@ -127,7 +128,7 @@ const BOX = 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9';
                     @for (f of items(); track f.fuelCode; let i = $index) {
                       <button type="button" class="pill" [class.running]="rotation.running()" [attr.aria-current]="i === rotation.index()" [attr.aria-label]="f.name" [attr.title]="f.name" [attr.data-testid]="'result-segment-' + i" [style.--dur.ms]="rotation.intervalMs" (click)="rotation.select(i)">
                         <span class="t">{{ shortName(f.name) }}</span>
-                        @for (c of [rotation.cycle()]; track c) { <i></i> }
+                        <i [class.a]="rotation.cycle() % 2 === 0" [class.b]="rotation.cycle() % 2 === 1"></i>
                       </button>
                     }
                   </div>

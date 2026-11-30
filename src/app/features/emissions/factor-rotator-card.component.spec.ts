@@ -276,8 +276,9 @@ describe('FactorRotatorCardComponent: factor de emisión en el resumen', () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(css).toContain('--c-primary');
     for (const percent of percents) expect([14, 20, 40, 60, 80]).toContain(percent);
-    const frames = css.match(/@keyframes [\w-]*(?:swap|fill) \{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g) ?? [];
-    expect(frames.length).toBe(2);
+    // `swap` y `fill` se parten en dos animaciones idénticas (a/b) que se alternan para repetir el movimiento sin recrear el DOM (NG0956).
+    const frames = css.match(/@keyframes [\w-]*(?:swap-[ab]|fill-[ab]) \{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g) ?? [];
+    expect(frames.length).toBe(4);
     for (const frame of frames) expect(frame).not.toMatch(/\b(left|top|width|height|margin)\s*:/);
     expect(css.indexOf('prefers-reduced-motion: no-preference')).toBeGreaterThan(-1);
     discardPeriodicTasks();

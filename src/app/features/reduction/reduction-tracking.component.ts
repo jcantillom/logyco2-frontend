@@ -170,7 +170,7 @@ const MILESTONE_TEXT = { MILESTONE: 'hito de tu plan', TARGET: 'meta final', PAT
                 @if (reasons().length > 0 && frame.tier() !== 'compact') { <ul class="why" data-testid="confidence-reasons">@for (r of reasons(); track $index) { <li>{{ r }}</li> }</ul> }
                 @if (initiatives().rows.length > 0) {
                   <ul class="ini" data-testid="initiatives" aria-label="Esperada frente a observada por iniciativa">
-                    @for (i of initiatives().rows; track i.id) { <li><span>{{ i.name }}</span><span>{{ i.expected }} esp. · {{ i.observed }}</span></li> }
+                    @for (i of initiatives().rows; track i.id) { <li><span [title]="i.name">{{ i.name }}</span><span>{{ i.expected }} esp. · {{ i.observed }}</span></li> }
                   </ul>
                 }
               </section>
