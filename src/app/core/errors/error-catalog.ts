@@ -33,6 +33,9 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   RESET_CODE_EXPIRED: 'El enlace para restablecer la contraseña venció (dura 30 minutos). Pide un enlace nuevo.',
   RESET_CODE_USED: 'Este enlace ya se usó para cambiar la contraseña. Si necesitas cambiarla otra vez, pide un enlace nuevo.',
   PASSWORD_POLICY_VIOLATION: 'La contraseña no cumple la política de seguridad de LOGYCA. Prueba con una más larga y variada: mayúsculas, minúsculas, números y símbolos.',
+  RESET_RATE_LIMITED: 'Hiciste demasiados intentos. Espera unos minutos antes de volver a intentarlo.',
+  RESET_ATTEMPTS_EXCEEDED: 'Este enlace ya no admite más intentos. Pide un enlace nuevo.',
+  RESET_ACCOUNT_NOT_FOUND: 'No encontramos una cuenta corporativa de LOGYCA para este correo. Contacta al administrador.',
   PASSWORD_INVALID: 'La contraseña debe tener entre 8 y 128 caracteres.',
   PASSWORD_RESET_DISABLED: 'La recuperación de contraseña no está habilitada en este ambiente; contacta al administrador.',
 
