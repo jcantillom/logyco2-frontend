@@ -25,3 +25,6 @@ Filtros en la dirección: `?from&to&period=all&fuel&config&compare&cfrom&cto&by`
 
 ## 5. Pruebas [V]
 Mapeadores (decimales número/cadena, nulos), repositorio HTTP, vista pura, URL, modelo del gráfico, facade (filtros → peticiones, comparación, última gana, errores, URL, cambio de empresa), componente (cada bloque, estados, filtros, URL, CTA, ajuste 8 combinaciones, globo de la dona: puntero, foco, teclado, táctil, vínculo con la tabla) y rutas/menú. Con esta pantalla ningún ítem del menú de la empresa queda «Próximamente» (se ajustó la prueba del shell).
+
+## 6. Alcance GHG (2026-11-30) [V código y pruebas]
+El bloque de dona y tabla suma la vista «Por alcance» (junto a «Por configuración» y «Por ruta»; título «Emisiones por alcance GHG») con `data.by_scope` del análisis (`EmissionsAnalysis.byScope`, sin comparación): filas con kg > 0 o viajes, color de token por alcance, % del servidor. Con «Sin clasificar» muestra una pista con enlace a Mis vehículos. Sin `by_scope` el botón no existe. Ver [fleet-ownership-scope.md](fleet-ownership-scope.md).

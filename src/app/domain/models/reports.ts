@@ -1,4 +1,5 @@
 import { Granularity } from './granularity';
+import { ScopeBreakdown } from './ghg-scope';
 import { MethodologyRef } from './methodology';
 import { PeriodRange } from './period';
 
@@ -43,6 +44,8 @@ export interface ReportMeasures {
   readonly tkmTrips: number;
   readonly byOrigin: readonly ReportOriginShare[];
   readonly coverage: ReportCoverage;
+  /** Reparto por alcance GHG; `null` si el servidor no lo envía (no existe en `undated` ni en las descargas). */
+  readonly byScope?: ScopeBreakdown | null;
 }
 
 export interface ReportGroup extends ReportMeasures {

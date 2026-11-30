@@ -63,7 +63,7 @@ describe('CompanyLinksComponent: Empresas vinculadas', () => {
 
     const tiles = Array.from(el().querySelectorAll('[data-testid="link-tiles"] .tile')).map((t) => t.textContent!.replace(/\s+/g, ' ').trim());
     expect(tiles).toEqual(['2Empresas vinculadas activas', '1Solicitudes recibidas pendientes', '3Solicitudes enviadas pendientes', '4Contrapartes externas']);
-    expect(Array.from(el().querySelectorAll('[role=tab]')).map((t) => t.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['Vinculadas', 'Solicitudes 1', 'Contrapartes externas']);
+    expect(Array.from(el().querySelectorAll('[role=tab]')).map((t) => t.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['Vinculadas', 'Solicitudes 1', 'Contrapartes externas', 'Consolidado']);
     expect(el().textContent).toContain('Gestiona las empresas con las que compartes operaciones logísticas o servicios de transporte.');
   });
 
@@ -79,6 +79,25 @@ describe('CompanyLinksComponent: Empresas vinculadas', () => {
     http.match((r) => r.url === `${ORG}/links`);
 
     expect(q('[data-testid="recon-section"]')).toBeNull();
+  });
+
+  it('«Consolidado» abre el consolidado de empresas vinculadas y no vuelve a pedir la lista de vínculos del módulo', () => {
+    init([link('1')]);
+    http.expectOne(`${ORG}/reconciliation/links`).flush({ data: [] });
+    click('[data-testid="sub-consolidated"]');
+    http.expectOne(`${ORG}/reconciliation/links`).flush({ data: [] });
+    fixture.detectChanges();
+
+    expect(q('[data-testid="sub-consolidated"]')!.getAttribute('aria-selected')).toBe('true');
+    expect(el().textContent).toContain('Consolidado con una empresa vinculada');
+    expect(el().textContent).toContain('Aún no tienes empresas vinculadas');
+    http.expectNone((r) => r.url === `${ORG}/links` && r.params.get('view') === 'active');
+  });
+
+  it('la pestaña «Consolidado» pide indicators:read: sin él no existe', () => {
+    init([link('1')], ['ORG_OPERATOR']);
+
+    expect(q('[data-testid="sub-consolidated"]')).toBeNull();
   });
 
   it('lista las vinculadas con empresa, tipo, nuestra relación y estado', () => {

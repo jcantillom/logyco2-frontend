@@ -14,7 +14,7 @@ import { ImportCargoUnitComponent } from './import-cargo-unit.component';
 import { ImportEfficiencyCoverageComponent } from './import-efficiency-coverage.component';
 import { ImportPlacesComponent } from './import-places.component';
 import { ImportsFacade } from './imports.facade';
-import { DIVIPOLA_URL, FORMAT_LABELS, MAX_EXAMPLES, OSM_COPYRIGHT_URL, exampleText, routesCount, REQUIREMENT_LABELS, SEVERITY_LABELS, formatCount, formatSize, importResult, isRunning, pendingAction, phaseLabel, sampleRowsShort, share, tripsCount } from './imports.labels';
+import { DIVIPOLA_URL, FORMAT_LABELS, MAX_EXAMPLES, OSM_COPYRIGHT_URL, exampleText, routesCount, REQUIREMENT_LABELS, SEVERITY_LABELS, formatCount, formatSize, importResult, isRunning, issueHint, pendingAction, phaseLabel, sampleRowsShort, share, tripsCount } from './imports.labels';
 import { overallPercent, processedIn, stepText } from './imports.progress';
 
 /** Trazos de los íconos (viewBox 24, sin relleno). */
@@ -292,7 +292,7 @@ const SEVERITY_ORDER: Readonly<Record<string, number>> = { ERROR: 0, WARNING: 1,
                       @for (i of sortedIssues(); track $index) {
                         <li>
                           <app-status-badge [label]="severityLabels[i.severity]" />
-                          <span class="txt">{{ i.message }}@if (i.sampleRows.length > 0) { <small>{{ samples(i.sampleRows) }}</small> }</span>
+                          <span class="txt">{{ i.message }}@if (i.sampleRows.length > 0) { <small>{{ samples(i.sampleRows) }}</small> }@if (hint(i.code); as h) { <small class="hint" data-testid="issue-hint">{{ h }}</small> }</span>
                           <strong>{{ trips(i.rows) }}</strong>
                         </li>
                       }
@@ -370,6 +370,7 @@ export class ImportReviewDialogComponent {
   protected readonly size = formatSize;
   protected readonly trips = tripsCount;
   protected readonly action = pendingAction;
+  protected readonly hint = issueHint;
   protected readonly example = exampleText;
   protected readonly routesCount = routesCount;
   protected readonly tripsCount = tripsCount;

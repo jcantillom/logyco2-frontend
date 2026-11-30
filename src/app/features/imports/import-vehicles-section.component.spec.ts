@@ -316,4 +316,68 @@ describe('ImportVehiclesSectionComponent: vehículos detectados', () => {
     expect(rows[1].querySelector('[data-testid="cand-technology"]')).toBeNull();
     expect(rows[1].querySelector('[data-testid="cand-capacity"]')).toBeNull();
   });
+
+  describe('propiedad y proveedor (plantilla v2.1)', () => {
+    const base = { configuration_code: 'C3', model_year: 2019, fuel_type: 'DIESEL', vehicle_type: null };
+
+    it('muestra la propiedad traducida, el proveedor y su NIT, con la nota de que solo completa', () => {
+      render({ items: [candidateDto({ proposed: { ...base, ownership: 'THIRD_PARTY', provider_tax_id: '900.123.456-7', provider_name: 'Transportes Andina' } })] });
+      const row = qa('[data-testid="candidate"]')[0];
+
+      expect(row.querySelector('[data-testid="cand-ownership"]')!.textContent).toBe('De terceros');
+      expect(row.querySelector('[data-testid="cand-provider"]')!.textContent).toBe('Transportes Andina');
+      expect(row.querySelector('[data-testid="cand-provider-tax-id"]')!.textContent).toBe('900.123.456-7');
+      expect(row.querySelector('[data-testid="completes-note"]')!.textContent).toContain('Esta carga solo completa los datos sin declarar; no cambia lo que ya declaraste.');
+    });
+
+    it('solo propiedad: no pinta filas de proveedor vacías', () => {
+      render({ items: [candidateDto({ proposed: { ...base, ownership: 'OWN' } })] });
+      const row = qa('[data-testid="candidate"]')[0];
+
+      expect(row.querySelector('[data-testid="cand-ownership"]')!.textContent).toBe('Propio');
+      expect(row.querySelector('[data-testid="cand-provider"]')).toBeNull();
+      expect(row.querySelector('[data-testid="cand-provider-tax-id"]')).toBeNull();
+    });
+
+    it('un archivo sin las columnas se ve igual que antes: sin propiedad, proveedor ni nota', () => {
+      render();
+      const row = qa('[data-testid="candidate"]')[0];
+
+      expect(row.querySelector('[data-testid="cand-ownership"]')).toBeNull();
+      expect(row.querySelector('[data-testid="cand-provider"]')).toBeNull();
+      expect(row.querySelector('[data-testid="completes-note"]')).toBeNull();
+    });
+
+    it('una propiedad fuera del catálogo no se muestra (no se adivina)', () => {
+      render({ items: [candidateDto({ proposed: { ...base, ownership: 'ALQUILADO' } })] });
+
+      expect(qa('[data-testid="candidate"]')[0].querySelector('[data-testid="cand-ownership"]')).toBeNull();
+    });
+
+    it('un cambio de propiedad muestra la etiqueta del servidor antes → después y la nota', () => {
+      render({ items: [changedCandidateDto({ changes: [{ field: 'ownership', label: 'Propiedad', before: null, after: 'Tercero' }] })] });
+      const row = qa('[data-testid="candidate"]')[0];
+
+      expect(row.querySelector('[data-testid="changes"]')!.textContent).toContain('Propiedad:');
+      expect(row.querySelector('[data-testid="changes"]')!.textContent).toContain('Tercero');
+      expect(row.querySelector('[data-testid="completes-note"]')).not.toBeNull();
+    });
+
+    it('un cambio que no toca propiedad ni proveedor no lleva la nota', () => {
+      render({ items: [changedCandidateDto()] });
+
+      expect(qa('[data-testid="candidate"]')[0].querySelector('[data-testid="completes-note"]')).toBeNull();
+    });
+
+    it('explica cada conflicto de propiedad y proveedor con qué hacer', () => {
+      render({
+        items: [candidateDto({ conflicts: [{ field: 'ownership', label: 'Propiedad' }, { field: 'provider_tax_id', label: 'NIT del proveedor' }, { field: 'provider_name', label: 'Proveedor' }] })],
+      });
+      const texts = qa('[data-testid="candidate"]')[0].querySelectorAll('[data-testid="conflict"]');
+
+      expect(texts[0].textContent).toBe('El archivo trae propiedades distintas para esta placa; no se propone ninguna. Declárala en Mis vehículos.');
+      expect(texts[1].textContent).toContain('NIT de proveedor distintos');
+      expect(texts[2].textContent).toContain('nombres de proveedor distintos');
+    });
+  });
 });

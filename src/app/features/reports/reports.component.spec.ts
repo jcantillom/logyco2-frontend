@@ -4,6 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { buildUser, membership, ORG_ENVIA } from '../../../testing/builders';
 import { provideTestApp, signInAs } from '../../../testing/providers';
 import { REPORTS_DOWNLOAD_URL, REPORTS_URL, emptyRowDto, groupDto, reportPeriodsDto, rowDto } from '../../../testing/reports';
+import { scopeDto } from '../../../testing/scope';
 import { routes } from '../../app.routes';
 import { SessionStore } from '../../core/auth/session.store';
 import { NAV_ITEMS } from '../../shared/layouts/nav-items';
@@ -56,6 +57,21 @@ describe('ReportsComponent', () => {
     expect(q('[data-testid="totals"]')).toBeNull();
     expect(text('[data-testid="scope"]')).toContain('kg CO₂, alcance TTW — combustión del vehículo; no incluye CO₂e');
     list().flush({ data: reportPeriodsDto(), meta: {} });
+  });
+
+  it('con by_scope en los totales agrega «Alcance» a la barra de totales con su lectura; sin él no aparece', () => {
+    open(['ORG_ANALYST'], reportPeriodsDto({ totals: { ...reportPeriodsDto().totals, by_scope: scopeDto() } }));
+
+    expect(text('[data-testid="total-scope"]')).toContain('Alcance');
+    expect(q('[data-testid="total-scope"] [role="img"]')!.getAttribute('aria-label')).toBe('Alcance 1 20,0 %, Alcance 3 · categoría 4 40,0 %, Sin clasificar 40,0 %');
+    expect(q('[data-testid="totals"]')!.style.getPropertyValue('--tot-cols')).toBe('5');
+  });
+
+  it('sin by_scope los totales siguen en cuatro celdas', () => {
+    open();
+
+    expect(q('[data-testid="total-scope"]')).toBeNull();
+    expect(q('[data-testid="totals"]')!.style.getPropertyValue('--tot-cols')).toBe('4');
   });
 
   it('con datos muestra el alcance del servidor, la versión de la metodología, los totales, la gráfica y la tabla', () => {

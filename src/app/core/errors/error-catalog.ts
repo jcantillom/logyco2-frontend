@@ -130,7 +130,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   PAIR_NOT_CONFIRMABLE: 'Este par ya no se puede confirmar. Actualiza la lista.',
   OPERATION_NOT_FOUND: 'La operación compartida ya no está disponible. Actualiza la lista e inténtalo de nuevo.',
   OPERATION_NOT_IN_CONFLICT: 'Esa operación no tiene datos en conflicto, así que no hay declaración que elegir.',
-  CONSENT_REQUIRED: 'Para ver y elegir entre los valores de las dos empresas, ambas deben permitir compartir los resultados.',
+  CONSENT_REQUIRED: 'Para ver el consolidado o elegir entre los valores de las dos empresas, ambas deben permitir compartir los resultados.',
 
   // Invitaciones
   INVITATION_NOT_FOUND: 'La invitación no existe.',
@@ -156,6 +156,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   VEHICLE_STRUCTURAL_CONFIRMATION_REQUIRED: 'Cambiar la configuración o el tipo del vehículo modifica su estructura. Marca la confirmación para continuar.',
   INVALID_PLATE: 'La placa no es válida. Revisa que tenga el formato correcto, por ejemplo ABC123.',
   INVALID_VEHICLE_FIELD: 'Uno de los datos del vehículo no es válido. Revisa los campos marcados.',
+  PROVIDER_REQUIRES_THIRD_PARTY_OWNERSHIP: 'El proveedor solo aplica a vehículos contratados, de terceros o subcontratados. Cambia la propiedad o quita los datos del proveedor.',
+  INVALID_PROVIDER_TAX_ID: 'El NIT del proveedor no es válido. Escríbelo con números, con o sin dígito de verificación, puntos y guion (máximo 30 caracteres útiles).',
   FILE_TOO_LARGE: 'El archivo supera el tamaño permitido. Divídelo en partes más pequeñas e inténtalo de nuevo.',
   UNSUPPORTED_FILE: 'El archivo no es válido. Sube un libro de Excel con extensión .xlsx.',
   IMPORT_NOT_FOUND: 'La carga no existe. Vuelve al historial y actualízalo.',

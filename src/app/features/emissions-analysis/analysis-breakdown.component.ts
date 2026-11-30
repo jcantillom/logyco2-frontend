@@ -1,17 +1,19 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 import { BodyHeightDirective } from './body-height.directive';
+import { RouterLink } from '@angular/router';
+import { hasUnclassified, UNCLASSIFIED_HELP } from '../../shared/ui/scope/scope.view';
 import { EmissionsAnalysis } from '../../domain/models/emissions-analysis';
 import { BLOCK_STYLES } from './emissions-analysis.styles';
 import { BREAKDOWN_ROWS, AnalysisTier, BreakdownView, DONUT_RADIUS, ROW_PX, UNIT_T, breakdownRows, deltaView, kgText, donutArcs, donutTotalSize, rowCapacity, tonnesText } from './emissions-analysis.view';
 
 /**
  * «Emisiones por configuración de vehículo»: dona con las t CO₂ totales en el centro y tabla (nombre, emisiones, participación), con «Otras» al final. El botón
- * «Por configuración | Por ruta» cambia los datos entre `by_configuration` y `by_route` del servidor. SVG propio y accesible: `role="img"` con resumen y la tabla
+ * «Por configuración | Por ruta | Por alcance» cambia los datos entre `by_configuration`, `by_route` y `by_scope` del servidor («Por alcance» solo existe si el servidor entrega `by_scope`). SVG propio y accesible: `role="img"` con resumen y la tabla
  * visible es el canal textual (el color solo refuerza el orden). Presentacional; las filas salen de `breakdownRows` (puras y probadas).
  */
 @Component({
   selector: 'app-analysis-breakdown',
-  imports: [BodyHeightDirective],
+  imports: [BodyHeightDirective, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     BLOCK_STYLES,
@@ -51,6 +53,8 @@ import { BREAKDOWN_ROWS, AnalysisTier, BreakdownView, DONUT_RADIUS, ROW_PX, UNIT
       td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
       .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--seg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-head) 18%, transparent); vertical-align: -1px; }
       .sk-body { display: block; height: 100%; min-height: 60px; }
+      .hint { margin: 6px 0 0; font-size: 0.78rem; line-height: 1.3; color: var(--c-text2); }
+      .hint .lnk { color: var(--c-accent); font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
       .empty { margin: 0; font-size: 0.86rem; color: var(--c-mu); }
       @container (max-width: 400px) { .content { flex-direction: column; } .donut { height: 130px; } }
     `,
@@ -59,17 +63,18 @@ import { BREAKDOWN_ROWS, AnalysisTier, BreakdownView, DONUT_RADIUS, ROW_PX, UNIT
   template: `
     <section class="blk" #blk aria-labelledby="bd-title" data-testid="breakdown" [attr.aria-busy]="busy()">
       <div class="head">
-        <h2 id="bd-title">Emisiones por configuración de vehículo</h2>
+        <h2 id="bd-title">{{ view() === 'scope' ? 'Emisiones por alcance GHG' : 'Emisiones por configuración de vehículo' }}</h2>
         <div class="seg" role="group" aria-label="Ver por">
-          <button type="button" [attr.aria-pressed]="view() === 'configuration'" data-testid="view-configuration" (click)="view.set('configuration')">Por configuración</button>
-          <button type="button" [attr.aria-pressed]="view() === 'route'" data-testid="view-route" (click)="view.set('route')">Por ruta</button>
+          <button type="button" [attr.aria-pressed]="view() === 'configuration'" data-testid="view-configuration" (click)="chosen.set('configuration')">Por configuración</button>
+          <button type="button" [attr.aria-pressed]="view() === 'route'" data-testid="view-route" (click)="chosen.set('route')">Por ruta</button>
+          @if (hasScope()) { <button type="button" [attr.aria-pressed]="view() === 'scope'" data-testid="view-scope" (click)="chosen.set('scope')">Por alcance</button> }
         </div>
       </div>
       <div class="body" appBodyHeight [class.busy]="busy()">
         @if (!analysis()) {
           <span class="skeleton sk-body" role="status" aria-busy="true"><span class="sr-only">Cargando…</span></span>
         } @else if (rows().length === 0) {
-          <p class="empty" data-testid="breakdown-empty">{{ view() === 'route' ? 'Sin rutas identificadas con estos filtros.' : 'Sin configuraciones con estos filtros.' }}</p>
+          <p class="empty" data-testid="breakdown-empty">{{ emptyText() }}</p>
         } @else {
           <div class="content">
             <div class="donut" role="group" [attr.aria-label]="summary()" (keydown.escape)="hide()">
@@ -87,8 +92,8 @@ import { BREAKDOWN_ROWS, AnalysisTier, BreakdownView, DONUT_RADIUS, ROW_PX, UNIT
             </div>
             <div class="tw">
               <table data-testid="breakdown-table">
-                <caption class="sr-only">Emisiones por {{ view() === 'route' ? 'ruta' : 'configuración de vehículo' }}</caption>
-                <thead><tr><th scope="col">{{ view() === 'route' ? 'Ruta' : 'Configuración' }}</th><th scope="col" class="n">Emisiones ({{ unit }})</th><th scope="col" class="n">Participación</th></tr></thead>
+                <caption class="sr-only">Emisiones por {{ noun() }}</caption>
+                <thead><tr><th scope="col">{{ view() === 'route' ? 'Ruta' : view() === 'scope' ? 'Alcance' : 'Configuración' }}</th><th scope="col" class="n">Emisiones ({{ unit }})</th><th scope="col" class="n">Participación</th></tr></thead>
                 <tbody>
                   @for (r of rows(); track r.key) {
                     <tr [class.other]="r.isOther" [class.on]="active() === r.key" (pointerenter)="rowEnter(r.key)" (pointerleave)="hide()" data-testid="breakdown-row">
@@ -99,6 +104,9 @@ import { BREAKDOWN_ROWS, AnalysisTier, BreakdownView, DONUT_RADIUS, ROW_PX, UNIT
                   }
                 </tbody>
               </table>
+              @if (view() === 'scope' && unclassified()) {
+                <p class="hint" data-testid="scope-hint">{{ help }} <a class="lnk" routerLink="/vehiculos">Ir a Mis vehículos</a></p>
+              }
             </div>
           </div>
         }
@@ -122,7 +130,14 @@ export class AnalysisBreakdownComponent {
   private readonly injector = inject(Injector);
   private readonly blk = viewChild<ElementRef<HTMLElement>>('blk');
   private readonly tip = viewChild<ElementRef<HTMLElement>>('tip');
-  protected readonly view = signal<BreakdownView>('configuration');
+  /** La vista que eligió la persona; «Por alcance» solo existe si el servidor entregó `by_scope` (si no, se vuelve a configuración). */
+  protected readonly chosen = signal<BreakdownView>('configuration');
+  protected readonly hasScope = computed(() => !!this.analysis()?.byScope);
+  protected readonly view = computed<BreakdownView>(() => (this.chosen() === 'scope' && !this.hasScope() ? 'configuration' : this.chosen()));
+  protected readonly noun = computed(() => (this.view() === 'route' ? 'ruta' : this.view() === 'scope' ? 'alcance GHG' : 'configuración de vehículo'));
+  protected readonly emptyText = computed(() => (this.view() === 'route' ? 'Sin rutas identificadas con estos filtros.' : this.view() === 'scope' ? 'Sin emisiones por alcance con estos filtros.' : 'Sin configuraciones con estos filtros.'));
+  protected readonly unclassified = computed(() => hasUnclassified(this.analysis()?.byScope));
+  protected readonly help = UNCLASSIFIED_HELP;
   /** Porción resaltada (puntero, foco o fila de la tabla): las demás se atenúan y su fila se marca. */
   protected readonly active = signal<string | null>(null);
   /** Última porción mostrada: el globo conserva su texto mientras se desvanece. */
@@ -146,7 +161,7 @@ export class AnalysisBreakdownComponent {
   protected readonly arcs = computed(() => donutArcs(this.rows()));
   protected readonly totalText = computed(() => tonnesText(this.analysis()?.totals.kgCo2 ?? 0));
   protected readonly totalSize = computed(() => donutTotalSize(this.totalText()));
-  protected readonly summary = computed(() => `Emisiones por ${this.view() === 'route' ? 'ruta' : 'configuración de vehículo'}: ${this.rows().map((r) => `${r.name} ${r.shareText}, ${r.tonnes} ${UNIT_T}`).join('; ')}. Total ${this.totalText()} ${UNIT_T}`);
+  protected readonly summary = computed(() => `Emisiones por ${this.noun()}: ${this.rows().map((r) => `${r.name} ${r.shareText}, ${r.tonnes} ${UNIT_T}`).join('; ')}. Total ${this.totalText()} ${UNIT_T}`);
 
   protected readonly tipRow = computed(() => this.rows().find((r) => r.key === (this.active() ?? this.last())) ?? null);
   protected readonly tipDelta = computed(() => deltaView(this.tipRow()?.deltaPct));

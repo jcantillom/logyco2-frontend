@@ -1,4 +1,4 @@
-import { DIVIPOLA_URL, MAX_EXAMPLES, OSM_COPYRIGHT_URL, ROUTES_ATTRIBUTION, exampleText, formatSize, pendingAction, routesCount, sampleRowsShort, tripsCount, share, hasVehiclesToReview, percent, phaseLabel, sampleRows, skippedReasonLabel, vehiclesSummary } from './imports.labels';
+import { DIVIPOLA_URL, conflictText, issueHint, MAX_EXAMPLES, OSM_COPYRIGHT_URL, ROUTES_ATTRIBUTION, exampleText, formatSize, pendingAction, routesCount, sampleRowsShort, tripsCount, share, hasVehiclesToReview, percent, phaseLabel, sampleRows, skippedReasonLabel, vehiclesSummary } from './imports.labels';
 
 describe('imports.labels', () => {
   it('traduce las fases de la revisión y usa un texto neutro para las que no conoce', () => {
@@ -96,5 +96,19 @@ describe('imports.labels', () => {
     expect(ROUTES_ATTRIBUTION).toBe('Distancias por carretera © colaboradores de OpenStreetMap · DANE DIVIPOLA');
     expect(OSM_COPYRIGHT_URL).toBe('https://www.openstreetmap.org/copyright');
     expect(DIVIPOLA_URL).toBe('https://www.datos.gov.co/d/gdxc-w37w');
+  });
+
+  it('conflictText da una frase propia a propiedad y proveedor y conserva la genérica para el resto', () => {
+    expect(conflictText({ field: 'ownership', label: 'Propiedad' })).toContain('propiedades distintas');
+    expect(conflictText({ field: 'provider_name', label: 'Proveedor' })).toContain('nombres de proveedor distintos');
+    expect(conflictText({ field: 'fuel_type', label: 'Combustible' })).toBe('El archivo trae valores distintos para Combustible. Revisa este vehículo para mantener limpio tu inventario; tus viajes se calculan igual con los datos de cada fila.');
+  });
+
+  it('issueHint solo existe para los tres avisos de propiedad y proveedor, que no son pendientes de acción', () => {
+    for (const code of ['UNKNOWN_OWNERSHIP', 'PROVIDER_WITHOUT_OWNERSHIP', 'INVALID_PROVIDER_TAX_ID']) {
+      expect(issueHint(code)).not.toBeNull();
+      expect(pendingAction(code)).toBeNull();
+    }
+    expect(issueHint('NO_EXISTE')).toBeNull();
   });
 });

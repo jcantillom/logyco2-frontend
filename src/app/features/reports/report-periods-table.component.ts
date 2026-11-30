@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, sign
 import { Params, RouterLink } from '@angular/router';
 import { ReportGroup, ReportGroupBy, ReportMeasures, ReportQuery, ReportRow } from '../../domain/models/reports';
 import { CHART_COLORS } from '../../shared/ui/charts/chart-model';
+import { ScopeBarComponent } from '../../shared/ui/scope/scope-bar.component';
+import { SCOPE_COLORS, SCOPE_ORDER, SCOPE_SHORT_LABELS } from '../../shared/ui/scope/scope.view';
 import { EMPTY_ROW_LABEL, NONE, PARTIAL_LABEL, coverageDetail, countText, distanceText, drillDownParams, kgText, originText, pctText, tkmText, tonnesText } from './reports.view';
 
 /** Alto de cada fila de la tabla (px): con él la pantalla calcula cuántas filas caben sin scroll. */
@@ -26,7 +28,7 @@ const ORIGIN_COLORS: readonly string[] = [CHART_COLORS.green, CHART_COLORS.petro
  */
 @Component({
   selector: 'app-report-periods-table',
-  imports: [NgTemplateOutlet, RouterLink],
+  imports: [NgTemplateOutlet, RouterLink, ScopeBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(keydown.escape)': 'closeGroups()' },
   styles: [
@@ -37,7 +39,7 @@ const ORIGIN_COLORS: readonly string[] = [CHART_COLORS.green, CHART_COLORS.petro
       th, td { padding: 0 8px; text-align: right; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       thead th { height: 32px; border-bottom: 1px solid var(--c-bd); background: var(--c-s2); font-size: max(var(--fs-floor, 0rem), 0.74rem); font-weight: 700; color: var(--c-text2); }
       th.period, td.period { padding-left: 10px; text-align: left; }
-      th.c-kg, td.c-kg { width: 112px; } th.c-t, td.c-t { width: 80px; } th.c-trips, td.c-trips { width: 70px; } th.c-km, td.c-km { width: 92px; } th.c-tkm, td.c-tkm { width: 100px; } th.c-cov, td.c-cov { width: 90px; } th.c-mix, td.c-mix { width: 120px; text-align: left; } th.c-act, td.c-act { width: 92px; padding-right: 10px; text-align: center; }
+      th.c-kg, td.c-kg { width: 112px; } th.c-t, td.c-t { width: 80px; } th.c-trips, td.c-trips { width: 70px; } th.c-km, td.c-km { width: 92px; } th.c-tkm, td.c-tkm { width: 100px; } th.c-cov, td.c-cov { width: 90px; } th.c-mix, td.c-mix { width: 120px; text-align: left; } th.c-scope, td.c-scope { width: 112px; text-align: left; } th.c-act, td.c-act { width: 92px; padding-right: 10px; text-align: center; }
       tbody th, tbody td { height: 34px; border-bottom: 1px solid color-mix(in srgb, var(--c-bd) 40%, transparent); color: var(--c-head); font-weight: 400; }
       tbody tr:hover > * { background: var(--c-row-hover); }
       td.c-kg { font-weight: 700; }
@@ -54,6 +56,8 @@ const ORIGIN_COLORS: readonly string[] = [CHART_COLORS.green, CHART_COLORS.petro
       .spacer { flex: none; width: 26px; }
       .mix { display: flex; height: 10px; overflow: hidden; border-radius: 999px; background: var(--c-s3); }
       .mix i { display: block; height: 100%; }
+      td.c-scope app-scope-bar { --scope-bar-h: 10px; }
+      .legend .sep { width: 1px; height: 10px; padding: 0; background: var(--c-bd); }
       a.go { color: var(--c-accent); font-weight: 650; text-decoration: none; }
       a.go:hover { text-decoration: underline; }
       .legend { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 6px; padding: 0; list-style: none; font-size: max(var(--fs-floor, 0rem), 0.72rem); color: var(--c-text2); }
@@ -63,7 +67,7 @@ const ORIGIN_COLORS: readonly string[] = [CHART_COLORS.green, CHART_COLORS.petro
       .pg p { margin: 0; flex: 1; font-variant-numeric: tabular-nums; }
       .pg button { min-height: 30px; padding: 0 12px; border: 1px solid var(--c-bd); border-radius: 8px; background: var(--c-sf); color: var(--c-head); font: inherit; font-weight: 600; cursor: pointer; }
       .pg button:disabled { opacity: 0.4; cursor: not-allowed; }
-      .panel { position: absolute; z-index: 20; top: 32px; right: 0; box-sizing: border-box; width: min(580px, 100%); border: 1px solid var(--c-bd); border-radius: 12px; background: var(--c-sf); box-shadow: 0 14px 32px color-mix(in srgb, var(--c-head) 20%, transparent); }
+      .panel { position: absolute; z-index: 20; top: 32px; right: 0; box-sizing: border-box; width: min(680px, 100%); border: 1px solid var(--c-bd); border-radius: 12px; background: var(--c-sf); box-shadow: 0 14px 32px color-mix(in srgb, var(--c-head) 20%, transparent); }
       .panel header { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px 0 12px; border-bottom: 1px solid var(--c-bd); }
       .panel h3 { flex: 1; margin: 0; font-size: 0.86rem; color: var(--c-head); }
       .x { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 8px; background: transparent; color: var(--c-text2); cursor: pointer; }
@@ -71,16 +75,21 @@ const ORIGIN_COLORS: readonly string[] = [CHART_COLORS.green, CHART_COLORS.petro
       .panel table { font-size: 0.82rem; }
       .panel tbody th, .panel tbody td { height: 30px; }
       .panel .rest { margin: 0; padding: 4px 12px 6px; font-size: max(var(--fs-floor, 0rem), 0.74rem); color: var(--c-text2); }
-      @container (max-width: 940px) { th.c-tkm, td.c-tkm { display: none; } }
+      @container (max-width: 1040px) { th.c-tkm, td.c-tkm { display: none; } }
       @container (max-width: 820px) { th.c-km, td.c-km, th.c-t, td.c-t { display: none; } }
+      @container (max-width: 760px) { th.c-scope, td.c-scope, .legend .sc { display: none; } }
       @container (max-width: 640px) { th.c-mix, td.c-mix { display: none; } }
       @container (max-width: 500px) { th.c-cov, td.c-cov { display: none; } th.c-act, td.c-act { width: 80px; } }
     `,
   ],
   template: `
-    @if (legend().length > 0) {
-      <ul class="legend" aria-label="Origen del dato" data-testid="origin-legend">
+    @if (legend().length > 0 || scopeOn()) {
+      <ul class="legend" aria-label="Origen del dato y alcance" data-testid="origin-legend">
         @for (o of legend(); track o.key) { <li><i [style.background]="o.color" aria-hidden="true"></i>{{ o.label }}</li> }
+        @if (scopeOn()) {
+          @if (legend().length > 0) { <li class="sc sep" aria-hidden="true"></li> }
+          @for (s of scopeLegend; track s.scope) { <li class="sc" data-testid="scope-legend"><i [style.background]="s.color" aria-hidden="true"></i>{{ s.label }}</li> }
+        }
       </ul>
     }
     <div class="wrap">
@@ -96,6 +105,7 @@ const ORIGIN_COLORS: readonly string[] = [CHART_COLORS.green, CHART_COLORS.petro
             <th scope="col" class="c-tkm" title="Solo con viajes que traen distancia y carga">kg CO₂/t·km</th>
             <th scope="col" class="c-cov" title="Por cantidad de viajes">Cobertura %</th>
             <th scope="col" class="c-mix">Origen del dato</th>
+            @if (scopeOn()) { <th scope="col" class="c-scope" title="Alcance GHG según la propiedad declarada de cada vehículo">Alcance</th> }
             <th scope="col" class="c-act"><span class="sr-only">Acción</span></th>
           </tr>
         </thead>
@@ -113,7 +123,7 @@ const ORIGIN_COLORS: readonly string[] = [CHART_COLORS.green, CHART_COLORS.petro
                 </span>
               </th>
               @if (row.empty) {
-                <td class="c-kg">{{ none }}</td><td class="c-t">{{ none }}</td><td class="c-trips">0</td><td class="c-km">{{ none }}</td><td class="c-tkm">{{ none }}</td><td class="c-cov">{{ none }}</td><td class="c-mix">{{ none }}</td><td class="c-act"></td>
+                <td class="c-kg">{{ none }}</td><td class="c-t">{{ none }}</td><td class="c-trips">0</td><td class="c-km">{{ none }}</td><td class="c-tkm">{{ none }}</td><td class="c-cov">{{ none }}</td><td class="c-mix">{{ none }}</td>@if (scopeOn()) { <td class="c-scope">{{ none }}</td> }<td class="c-act"></td>
               } @else {
                 <ng-container *ngTemplateOutlet="cells; context: { m: row }" />
                 <td class="c-act"><a class="go" routerLink="/operaciones" [queryParams]="drill(row)" [attr.data-testid]="'drill-' + row.key">Ver viajes<span class="sr-only"> de {{ row.label }}</span></a></td>
@@ -130,13 +140,14 @@ const ORIGIN_COLORS: readonly string[] = [CHART_COLORS.green, CHART_COLORS.petro
           </header>
           <table>
             <thead>
-              <tr><th scope="col" class="period">Grupo</th><th scope="col" class="c-kg">kg CO₂</th><th scope="col" class="c-trips">Viajes</th><th scope="col" class="c-cov">Cobertura %</th><th scope="col" class="c-act"><span class="sr-only">Acción</span></th></tr>
+              <tr><th scope="col" class="period">Grupo</th><th scope="col" class="c-kg">kg CO₂</th><th scope="col" class="c-trips">Viajes</th><th scope="col" class="c-cov">Cobertura %</th>@if (scopeOn()) { <th scope="col" class="c-scope">Alcance</th> }<th scope="col" class="c-act"><span class="sr-only">Acción</span></th></tr>
             </thead>
             <tbody>
               @for (g of visibleGroups(); track g.key) {
                 <tr [attr.data-testid]="'group-' + row.key + '-' + g.key">
                   <th scope="row" class="period">{{ g.label }}</th>
                   <td class="c-kg">{{ kg(g) }}</td><td class="c-trips">{{ count(g.trips) }}</td><td class="c-cov" [attr.title]="coverage(g)">{{ pct(g.coverage.coveragePct) }}</td>
+                  @if (scopeOn()) { <td class="c-scope" data-testid="group-scope">@if (g.byScope && hasKg(g)) { <app-scope-bar [scope]="g.byScope" [interactive]="false" /> } @else { {{ none }} }</td> }
                   <td class="c-act">@if (groupBy() === 'fuel' && g.key) { <a class="go" routerLink="/operaciones" [queryParams]="drill(row, g)">Ver viajes<span class="sr-only"> de {{ g.label }} en {{ row.label }}</span></a> }</td>
                 </tr>
               }
@@ -167,6 +178,11 @@ const ORIGIN_COLORS: readonly string[] = [CHART_COLORS.green, CHART_COLORS.petro
           @for (o of m.byOrigin; track o.key; let i = $index) { @if (o.pct) { <i [style.width.%]="o.pct" [style.background]="color(i)"></i> } }
         </span>
       </td>
+      @if (scopeOn()) {
+        <td class="c-scope" data-testid="cell-scope">
+          @if (m.byScope; as sc) { @if (hasKg(m)) { <app-scope-bar [scope]="sc" [interactive]="false" /> } @else { {{ none }} } } @else { {{ none }} }
+        </td>
+      }
     </ng-template>
   `,
 })
@@ -202,6 +218,10 @@ export class ReportPeriodsTableComponent {
   /** Leyenda del origen del dato con los nombres del servidor, tomados de la primera fila con ellos. */
   protected readonly legend = computed(() => (this.rows().find((r) => r.byOrigin.length > 0)?.byOrigin ?? []).map((o, i) => ({ key: o.key, label: o.label, color: ORIGIN_COLORS[i % ORIGIN_COLORS.length] })));
 
+  /** Hay reparto por alcance en alguna fila (o grupo): la columna y su leyenda solo existen si el servidor lo envía. */
+  protected readonly scopeOn = computed(() => this.rows().some((r) => !r.empty && !!r.byScope));
+  protected readonly scopeLegend = SCOPE_ORDER.map((scope) => ({ scope, label: SCOPE_SHORT_LABELS[scope], color: SCOPE_COLORS[scope] }));
+  protected readonly hasKg = (m: ReportMeasures): boolean => !!m.byScope && m.kgCo2 > 0;
   protected readonly kg = (m: ReportMeasures): string => kgText(m.kgCo2);
   protected readonly tonnes = (m: ReportMeasures): string => tonnesText(m.tCo2);
   protected readonly count = countText;

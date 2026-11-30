@@ -570,4 +570,29 @@ describe('ImportReviewDialogComponent: revisión de una carga', () => {
       expect(text('[data-testid="issues"]')).toContain('No reconocimos algunos lugares.');
     });
   });
+
+  describe('avisos de propiedad y proveedor (plantilla v2.1)', () => {
+    const issue = (code: string, field: string | null) => ({ code, severity: 'WARNING', field, message: `Mensaje del servidor ${code}.`, rows: 3, sample_rows: [2, 5] });
+
+    it('cada aviso nuevo lleva su explicación en lenguaje llano y dice que los viajes se calculan igual', () => {
+      open(importDetailDto({ review: reviewDto({ issues: [issue('UNKNOWN_OWNERSHIP', 'propiedad_vehiculo'), issue('PROVIDER_WITHOUT_OWNERSHIP', 'nit_proveedor'), issue('INVALID_PROVIDER_TAX_ID', 'nit_proveedor')] }) }));
+      const hints = qa('[data-testid="issue-hint"]').map((h) => h.textContent!.trim());
+
+      expect(hints.length).toBe(3);
+      expect(hints[0]).toContain('Usa Propio, Contratado, Tercero o Subcontratado.');
+      expect(hints[1]).toContain('en esta fila no se guardó');
+      expect(hints[2]).toContain('El NIT no tiene dígitos o letras útiles');
+      hints.forEach((h) => expect(h).toContain('Los viajes se calculan igual.'));
+      expect(text('[data-testid="issues"]')).toContain('Mensaje del servidor UNKNOWN_OWNERSHIP.');
+    });
+
+    it('no son «por resolver» ni cambian los conteos, y otros avisos no llevan explicación', () => {
+      open(importDetailDto({ review: reviewDto({ issues: [issue('UNKNOWN_OWNERSHIP', 'propiedad_vehiculo'), { code: 'OTRO', severity: 'INFO', field: null, message: 'Otro aviso.', rows: 1, sample_rows: [] }] }) }));
+
+      expect(qa('[data-testid="issues"] > li').length).toBe(2);
+      expect(qa('[data-testid="issue-hint"]').length).toBe(1);
+      expect(text('[data-testid="review-todo"]')).not.toContain('UNKNOWN_OWNERSHIP');
+      expect(text('[data-testid="review-todo"]')).not.toContain('Mensaje del servidor UNKNOWN_OWNERSHIP');
+    });
+  });
 });

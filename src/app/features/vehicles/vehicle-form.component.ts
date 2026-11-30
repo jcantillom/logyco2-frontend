@@ -7,7 +7,7 @@ import { ToastService } from '../../core/notifications/toast.service';
 import { NewVehicle, VehicleChanges, VehicleDetail, VehicleOwnership } from '../../domain/models/vehicles';
 import { VehiclesFacade } from './vehicles.facade';
 import { VEHICLE_LIMITS, capacityValidator } from './vehicles.limits';
-import { FUEL_OPTIONS, OWNERSHIP_LABELS } from './vehicles.labels';
+import { FUEL_OPTIONS, OWNERSHIP_LABELS, allowsProvider } from './vehicles.labels';
 
 interface Option {
   readonly value: string;
@@ -24,9 +24,11 @@ const SERVER_FIELDS: Readonly<Record<string, string>> = {
   technology: 'technology',
   capacity_tons: 'capacityTons',
   ownership: 'ownership',
+  provider_tax_id: 'providerTaxId',
+  provider_name: 'providerName',
 };
 
-type ControlName = 'plate' | 'configurationCode' | 'vehicleType' | 'fuelType' | 'modelYear' | 'technology' | 'capacityTons' | 'ownership';
+type ControlName = 'plate' | 'configurationCode' | 'vehicleType' | 'fuelType' | 'modelYear' | 'technology' | 'capacityTons' | 'ownership' | 'providerTaxId' | 'providerName';
 
 interface FormValue {
   readonly plate: string;
@@ -37,6 +39,8 @@ interface FormValue {
   readonly technology: string;
   readonly capacityTons: string;
   readonly ownership: string;
+  readonly providerTaxId: string;
+  readonly providerName: string;
 }
 
 const DECIMAL = /^\d+(\.\d+)?$/;
@@ -124,11 +128,28 @@ const blank = (value: string | null): string => value ?? '';
             </div>
             <div class="field">
               <label for="vf-ownership">Propiedad</label>
-              <select id="vf-ownership" class="input" formControlName="ownership">
+              <select id="vf-ownership" class="input" formControlName="ownership" [attr.aria-invalid]="invalid('ownership')" aria-describedby="vf-ownership-err">
                 @for (o of ownershipOptions; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
               </select>
+              <span id="vf-ownership-err" class="field-error">{{ message('ownership') }}</span>
             </div>
+            @if (showProvider()) {
+              <div class="field">
+                <label for="vf-provider-tax">NIT del proveedor</label>
+                <input id="vf-provider-tax" class="input" type="text" formControlName="providerTaxId" autocomplete="off" [attr.maxlength]="limits.providerTaxIdMax" [attr.aria-invalid]="invalid('providerTaxId')" aria-describedby="vf-provider-tax-err" data-testid="provider-tax-id" />
+                <span class="hint" data-testid="provider-tax-id-hint">Con o sin dígito de verificación y con o sin puntos y guion: se reconoce como el mismo NIT.</span>
+                <span id="vf-provider-tax-err" class="field-error">{{ message('providerTaxId') }}</span>
+              </div>
+              <div class="field">
+                <label for="vf-provider-name">Nombre del proveedor</label>
+                <input id="vf-provider-name" class="input" type="text" formControlName="providerName" autocomplete="off" [attr.maxlength]="limits.providerNameMax" [attr.aria-invalid]="invalid('providerName')" aria-describedby="vf-provider-name-err" data-testid="provider-name" />
+                <span id="vf-provider-name-err" class="field-error">{{ message('providerName') }}</span>
+              </div>
+            }
           </div>
+          @if (clearsProvider()) {
+            <p class="muted small" role="status" data-testid="provider-clear-note">Con esta propiedad el vehículo no lleva proveedor: al guardar se quitarán el NIT y el nombre del proveedor.</p>
+          }
           @if (structural()) {
             <label class="confirm">
               <input type="checkbox" data-testid="confirm-structural" [checked]="confirmed()" (change)="confirmed.set(!confirmed())" />
@@ -171,6 +192,8 @@ export class VehicleFormComponent {
     technology: ['', Validators.maxLength(VEHICLE_LIMITS.textMax)],
     capacityTons: ['', [capacityValidator]],
     ownership: ['UNKNOWN'],
+    providerTaxId: ['', Validators.maxLength(VEHICLE_LIMITS.providerTaxIdMax)],
+    providerName: ['', Validators.maxLength(VEHICLE_LIMITS.providerNameMax)],
   });
 
   private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
@@ -189,6 +212,15 @@ export class VehicleFormComponent {
     return current && !options.some((o) => o.value === current) ? [{ value: current, label: current }, ...options] : options;
   });
 
+  /** El proveedor solo existe con propiedad de transportista (contratado, de terceros o subcontratado): con otra, los campos no se piden. */
+  protected readonly showProvider = computed(() => allowsProvider(this.value().ownership ?? 'UNKNOWN'));
+  /** Se edita un vehículo que ya tiene proveedor y la propiedad elegida no lo admite: se avisa que se quitará (se envía `null`). */
+  protected readonly clearsProvider = computed(() => {
+    const v = this.vehicle();
+
+    return !!v && !this.showProvider() && !!(v.providerTaxId || v.providerName);
+  });
+
   /** Lo que cambió respecto al vehículo editado (vacío al registrar). */
   private readonly changes = computed<VehicleChanges>(() => {
     const v = this.vehicle();
@@ -205,6 +237,18 @@ export class VehicleFormComponent {
     const capacity = DECIMAL.test((f.capacityTons ?? '').trim()) ? Number(f.capacityTons) : null;
     if (capacity !== null && capacity !== v.capacityTons) next.capacityTons = capacity;
     if (f.ownership && f.ownership !== v.ownership) next.ownership = f.ownership as VehicleOwnership;
+
+    // Proveedor: con propiedad de transportista se envía lo que cambió (vacío = `null` para limpiar); con otra, se limpia el que tenía (el servidor lo exige en la misma solicitud).
+    if (allowsProvider(f.ownership ?? 'UNKNOWN')) {
+      const tax = (f.providerTaxId ?? '').trim();
+      const name = (f.providerName ?? '').trim();
+
+      if (tax !== blank(v.providerTaxId)) next.providerTaxId = tax || null;
+      if (name !== blank(v.providerName)) next.providerName = name || null;
+    } else {
+      if (v.providerTaxId) next.providerTaxId = null;
+      if (v.providerName) next.providerName = null;
+    }
 
     return next;
   });
@@ -238,6 +282,8 @@ export class VehicleFormComponent {
             technology: blank(v.technology),
             capacityTons: v.capacityTons === null ? '' : String(v.capacityTons),
             ownership: v.ownership,
+            providerTaxId: blank(v.providerTaxId),
+            providerName: blank(v.providerName),
           }),
         );
         this.form.controls.plate.disable();
@@ -260,7 +306,12 @@ export class VehicleFormComponent {
     const control: AbstractControl = this.form.controls[name];
 
     if (!control.touched || !control.errors) return '';
-    if (control.errors['server']) return 'El servidor no aceptó este dato. Revísalo.';
+    if (control.errors['server']) {
+      const code = this.error()?.code;
+
+      // Los dos 422 del proveedor tienen su propio mensaje: aparece bajo el campo que lo causa.
+      return (name === 'ownership' && code === 'PROVIDER_REQUIRES_THIRD_PARTY_OWNERSHIP') || (name === 'providerTaxId' && code === 'INVALID_PROVIDER_TAX_ID') ? this.error()!.message : 'El servidor no aceptó este dato. Revísalo.';
+    }
     if (control.errors['conflict']) return 'Esta placa ya está registrada en tu empresa';
     if (control.errors['required']) return 'Ingresa la placa.';
     if (control.errors['capacityFormat']) return 'Usa punto como separador decimal, por ejemplo 8.5 (sin comas).';
@@ -307,6 +358,8 @@ export class VehicleFormComponent {
       technology: text(f.technology),
       capacityTons: f.capacityTons.trim() ? Number(f.capacityTons) : undefined,
       ownership: f.ownership === 'UNKNOWN' ? undefined : (f.ownership as VehicleOwnership),
+      providerTaxId: allowsProvider(f.ownership) ? text(f.providerTaxId) : undefined,
+      providerName: allowsProvider(f.ownership) ? text(f.providerName) : undefined,
     };
   }
 
@@ -317,6 +370,14 @@ export class VehicleFormComponent {
     if (error.code === 'VEHICLE_ALREADY_REGISTERED') {
       this.form.controls.plate.setErrors({ conflict: true });
       this.form.controls.plate.markAsTouched();
+    }
+
+    // Los 422 del proveedor se marcan aunque el servidor no traiga el campo: bajo la propiedad o bajo el NIT.
+    const byCode = error.code === 'PROVIDER_REQUIRES_THIRD_PARTY_OWNERSHIP' ? this.form.controls.ownership : error.code === 'INVALID_PROVIDER_TAX_ID' ? this.form.controls.providerTaxId : null;
+
+    if (byCode) {
+      byCode.setErrors({ server: true });
+      byCode.markAsTouched();
     }
 
     for (const issue of error.details) {

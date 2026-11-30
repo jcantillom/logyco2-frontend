@@ -32,6 +32,7 @@ import {
   VehicleDecisionRequest,
   VehicleDecisionResult,
 } from '../../domain/models/imports';
+import { VehicleOwnership } from '../../domain/models/vehicles';
 import { toImportFootprint } from './footprint.mappers';
 import { toPlaceResolution } from './places.mappers';
 import {
@@ -64,6 +65,8 @@ const FORMATS: readonly ImportFormat[] = ['LOGYCO2_TEMPLATE', 'CARITRANS', 'UNRE
 const REQUIREMENTS: readonly ColumnRequirement[] = ['REQUIRED', 'CONDITIONAL', 'RECOMMENDED', 'OPTIONAL'];
 const SEVERITIES: readonly IssueSeverity[] = ['ERROR', 'WARNING', 'INFO'];
 
+/** Propiedades que el cliente conoce; `UNKNOWN` no es una propuesta del archivo. */
+const OWNERSHIPS: readonly VehicleOwnership[] = ['OWN', 'CONTRACTED', 'THIRD_PARTY', 'SUBCONTRACTED'];
 const KINDS: readonly VehicleCandidateKind[] = ['NEW', 'CHANGED', 'UNCHANGED'];
 const DECISIONS: readonly CandidateDecision[] = ['PENDING', 'ACCEPTED', 'REJECTED'];
 
@@ -324,6 +327,10 @@ export const toVehicleCandidate = (dto: VehicleCandidateDto): VehicleCandidate =
     vehicleType: dto.proposed.vehicle_type,
     technology: dto.proposed.technology ?? null,
     capacityTons: dto.proposed.capacity_tons ?? null,
+    // Una propiedad fuera del catálogo no se adivina: queda sin proponer.
+    ownership: OWNERSHIPS.find((o) => o === dto.proposed.ownership) ?? null,
+    providerTaxId: dto.proposed.provider_tax_id ?? null,
+    providerName: dto.proposed.provider_name ?? null,
   },
   fuelLabel: dto.fuel_label ?? null,
   changes: (dto.changes ?? []).map((change) => ({ field: change.field, label: change.label, before: text(change.before), after: text(change.after) })),

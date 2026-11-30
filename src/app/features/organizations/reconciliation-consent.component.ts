@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 import { AccessPolicy } from '../../core/auth/access-policy';
 import { toAppError } from '../../core/errors/http-error-mapper';
 import { ConfirmService } from '../../core/notifications/confirm.service';
@@ -78,6 +78,7 @@ export function rescanMessage(candidatesCreated: number, completed: boolean): st
                 <header class="top">
                   <h4>{{ link.counterpart.name }}</h4>
                   <span class="badge" [class.badge-success]="link.status === 'ACTIVE'" [class.badge-neutral]="link.status === 'ENDED'" data-testid="recon-link-status">{{ link.status === 'ACTIVE' ? 'Vínculo vigente' : 'Vínculo finalizado' }}</span>
+                  @if (link.resultsShared && canConsolidate()) { <button type="button" class="btn btn-secondary btn-sm" data-testid="recon-consolidate" (click)="consolidate.emit(link.relationshipId)">Ver consolidado</button> }
                   <span class="status" [class.off]="!link.matchingActive" role="status" data-testid="recon-effective"><i aria-hidden="true">{{ link.matchingActive ? '✓' : '–' }}</i>{{ effectiveText(link) }}</span>
                 </header>
 
@@ -135,10 +136,14 @@ export class ReconciliationConsentComponent {
   private readonly toast = inject(ToastService);
   private readonly shared = inject(SharedOperationsFacade);
 
+  /** Pide abrir el consolidado del vínculo (solo se ofrece si ambas empresas comparten resultados). */
+  readonly consolidate = output<string>();
+
   protected readonly sizes = CONSENT_PAGE_SIZES;
   protected readonly page = signal(1);
   protected readonly pageSize = signal(CONSENT_PAGE_SIZES[0]);
   protected readonly canManage = computed(() => this.access.can('relationships:manage'));
+  protected readonly canConsolidate = computed(() => this.access.can('indicators:read'));
   /** Vigentes primero, luego el historial de los finalizados. */
   protected readonly all = computed<readonly ReconciliationLink[]>(() => [...(this.facade.links.data() ?? [])].sort((a, b) => Number(a.status === 'ENDED') - Number(b.status === 'ENDED')));
   protected readonly visible = computed(() => this.all().slice((this.page() - 1) * this.pageSize(), this.page() * this.pageSize()));

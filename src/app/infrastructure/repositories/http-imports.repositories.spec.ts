@@ -186,7 +186,7 @@ describe('HttpImportsRepository', () => {
     expect(first!.changes).toEqual([]);
     expect(first!.conflicts).toEqual([{ field: 'fuel_type', label: 'Combustible' }]);
     expect(first!.inactive).toBeTrue();
-    expect(first!.proposed).toEqual({ configurationCode: 'C3', modelYear: 2019, fuelType: 'DIESEL', vehicleType: null, technology: null, capacityTons: null });
+    expect(first!.proposed).toEqual({ configurationCode: 'C3', modelYear: 2019, fuelType: 'DIESEL', vehicleType: null, technology: null, capacityTons: null, ownership: null, providerTaxId: null, providerName: null });
   });
 
   it('decideVehicles: POST /vehicles/decisions con candidate_ids y SIN kind', () => {

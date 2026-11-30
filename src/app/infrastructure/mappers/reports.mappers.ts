@@ -1,5 +1,6 @@
 import { parseGranularity } from '../../domain/models/granularity';
 import { ReportCoverage, ReportGroup, ReportGroupBy, ReportMeasures, ReportOriginShare, ReportPeriods, ReportRow } from '../../domain/models/reports';
+import { toScopeBreakdown } from './scope.mappers';
 import { ReportCoverageDto, ReportGroupDto, ReportMeasuresDto, ReportOriginShareDto, ReportPeriodsDto, ReportRowDto } from '../dto/reports.dto';
 
 const toOrigin = (dto: ReportOriginShareDto): ReportOriginShare => ({ key: dto.key, label: dto.label, kgCo2: dto.kg_co2, trips: dto.trips, pct: dto.pct ?? null });
@@ -30,6 +31,7 @@ function toMeasures(dto: ReportMeasuresDto): ReportMeasures {
     tkmTrips: dto.tkm_trips,
     byOrigin: (dto.by_origin ?? []).map(toOrigin),
     coverage: toCoverage(dto.coverage),
+    byScope: toScopeBreakdown(dto.by_scope),
   };
 }
 

@@ -7,8 +7,10 @@ import { ResourceStateComponent } from '../../shared/ui/resource-state.component
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { DetectedTab, ImportVehiclesFacade } from './import-vehicles.facade';
 import { ImportsFacade } from './imports.facade';
-import { DECISION_LABELS, formatCount, skippedReasonLabel } from './imports.labels';
+import { OWNERSHIP_LABELS } from '../vehicles/vehicles.labels';
+import { COMPLETES_ONLY_NOTE, DECISION_LABELS, conflictText, formatCount, skippedReasonLabel } from './imports.labels';
 
+const OWNERSHIP_FIELDS: readonly string[] = ['ownership', 'provider_tax_id', 'provider_name'];
 const TABS: readonly DetectedTab[] = ['NEW', 'CHANGED'];
 
 /**
@@ -102,6 +104,9 @@ const TABS: readonly DetectedTab[] = ['NEW', 'CHANGED'];
                       @if (c.proposed.technology) { <div><dt>Tecnología</dt><dd data-testid="cand-technology">{{ c.proposed.technology }}</dd></div> }
                       @if (c.proposed.capacityTons !== null) { <div><dt>Capacidad</dt><dd data-testid="cand-capacity">{{ c.proposed.capacityTons }} t</dd></div> }
                       @if (c.proposed.vehicleType) { <div><dt>Tipo</dt><dd>{{ c.proposed.vehicleType }}</dd></div> }
+                      @if (c.proposed.ownership; as o) { <div><dt>Propiedad</dt><dd data-testid="cand-ownership">{{ ownershipLabels[o] }}</dd></div> }
+                      @if (c.proposed.providerName) { <div><dt>Proveedor</dt><dd data-testid="cand-provider">{{ c.proposed.providerName }}</dd></div> }
+                      @if (c.proposed.providerTaxId) { <div><dt>NIT del proveedor</dt><dd data-testid="cand-provider-tax-id">{{ c.proposed.providerTaxId }}</dd></div> }
                       <div><dt>Filas del archivo</dt><dd>{{ c.tripRows }}</dd></div>
                     </dl>
                     @if (c.changes.length > 0) {
@@ -112,8 +117,9 @@ const TABS: readonly DetectedTab[] = ['NEW', 'CHANGED'];
                       </ul>
                     }
                     @for (k of c.conflicts; track k.field) {
-                      <p class="muted" data-testid="conflict">El archivo trae valores distintos para {{ k.label }}. Revisa este vehículo para mantener limpio tu inventario; tus viajes se calculan igual con los datos de cada fila.</p>
+                      <p class="muted" data-testid="conflict">{{ conflictText(k) }}</p>
                     }
+                    @if (completesOwnership(c)) { <p class="muted" data-testid="completes-note">{{ completesNote }}</p> }
                     @if (c.inactive) { <p class="warn" data-testid="inactive-note">Este vehículo está inactivo: aprobar no lo reactiva.</p> }
                     @if (canManage() && c.decision === 'PENDING') {
                       <div class="row-actions">
@@ -143,6 +149,9 @@ export class ImportVehiclesSectionComponent {
 
   protected readonly tabs = TABS;
   protected readonly decisionLabels = DECISION_LABELS;
+  protected readonly ownershipLabels = OWNERSHIP_LABELS;
+  protected readonly completesNote = COMPLETES_ONLY_NOTE;
+  protected readonly conflictText = conflictText;
   protected readonly inactiveLabel = { text: 'Inactivo', tone: 'neutral' } as const;
   protected readonly reasonLabel = skippedReasonLabel;
   protected readonly canManage = computed(() => this.access.can('vehicles:manage'));
@@ -166,6 +175,13 @@ export class ImportVehiclesSectionComponent {
       untracked(() => this.facade.load(id, this.counts().new === 0 && this.counts().changed > 0 ? 'CHANGED' : 'NEW'));
     });
     inject(DestroyRef).onDestroy(() => this.facade.clear());
+  }
+
+  /** El archivo propone propiedad o proveedor, o el cambio los toca: la carga solo completa lo que falta. */
+  protected completesOwnership(candidate: VehicleCandidate): boolean {
+    const p = candidate.proposed;
+
+    return p.ownership !== null || p.providerTaxId !== null || p.providerName !== null || candidate.changes.some((c) => OWNERSHIP_FIELDS.includes(c.field));
   }
 
   protected tabLabel(tab: DetectedTab): string {

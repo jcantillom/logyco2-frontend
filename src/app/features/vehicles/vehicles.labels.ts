@@ -1,4 +1,4 @@
-import { VehicleOwnership, VehicleSource, VehicleStatus } from '../../domain/models/vehicles';
+import { ProviderStatus, VehicleOwnership, VehicleSource, VehicleStatus } from '../../domain/models/vehicles';
 import { Label } from '../../shared/ui/labels';
 
 export const STATUS_LABELS: Readonly<Record<VehicleStatus, Label>> = {
@@ -13,6 +13,25 @@ export const OWNERSHIP_LABELS: Readonly<Record<VehicleOwnership, string>> = {
   CONTRACTED: 'Contratado',
   THIRD_PARTY: 'De terceros',
   SUBCONTRACTED: 'Subcontratado',
+};
+
+/** Propiedades de transportista: las únicas que admiten proveedor (con propia o sin declarar el servidor lo rechaza). */
+export const PROVIDER_OWNERSHIPS: readonly VehicleOwnership[] = ['CONTRACTED', 'THIRD_PARTY', 'SUBCONTRACTED'];
+export const allowsProvider = (ownership: VehicleOwnership | string): boolean => PROVIDER_OWNERSHIPS.includes(ownership as VehicleOwnership);
+
+/** Estado del proveedor: rótulo corto (chip) y frase completa. De una empresa no vinculada solo se dice el estado, nunca quién es. */
+export const PROVIDER_STATUS_LABELS: Readonly<Record<ProviderStatus, Label>> = {
+  REGISTERED_LINKED: { text: 'Vinculado', tone: 'success' },
+  REGISTERED_NOT_LINKED: { text: 'En LoGyCO₂, sin vincular', tone: 'warning' },
+  EXTERNAL_COUNTERPART: { text: 'Contraparte externa', tone: 'info' },
+  UNKNOWN_PROVIDER: { text: 'No está en LoGyCO₂', tone: 'neutral' },
+};
+
+export const PROVIDER_STATUS_TEXTS: Readonly<Record<ProviderStatus, string>> = {
+  REGISTERED_LINKED: 'Este proveedor está vinculado a tu empresa en LoGyCO₂.',
+  REGISTERED_NOT_LINKED: 'Este proveedor está en LoGyCO₂. Puedes vincularlo para conciliar viajes.',
+  EXTERNAL_COUNTERPART: 'Está registrado como contraparte externa de tu empresa.',
+  UNKNOWN_PROVIDER: 'Este proveedor no está en LoGyCO₂.',
 };
 
 export const SOURCE_LABELS: Readonly<Record<VehicleSource, string>> = {
@@ -52,6 +71,8 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   technology: 'Tecnología',
   capacity_tons: 'Capacidad (t)',
   ownership: 'Propiedad',
+  provider_tax_id: 'NIT del proveedor',
+  provider_name: 'Proveedor',
   status: 'Estado',
 };
 

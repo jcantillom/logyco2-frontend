@@ -1,4 +1,5 @@
 import { Granularity } from './granularity';
+import { ScopeBreakdown } from './ghg-scope';
 import { DataOriginShare, InventoryCoverage, MethodologyRef } from './methodology';
 
 /** Consumo de un combustible en el periodo: `unit` es la unidad del factor (`gal` o `m3`). */
@@ -56,6 +57,8 @@ export interface FootprintTotals {
   readonly estimatedTrips: number;
   /** Reparto por origen del dato (consumo real · rendimiento declarado · referencia técnica); `null` si el servidor no lo envía. Los tres suman `kgCo2`. */
   readonly byOrigin?: FootprintByOrigin | null;
+  /** Reparto por alcance GHG (Alcance 1, Alcance 3 categoría 4, sin clasificar); `null` si el servidor no lo envía. Suma el mismo total que `kgCo2`. */
+  readonly byScope?: ScopeBreakdown | null;
 }
 
 /** kg de CO₂ y viajes de un origen del dato. */

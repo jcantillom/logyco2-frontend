@@ -5,6 +5,7 @@ import { FOOTPRINT_URL, footprintDto } from '../../../testing/footprint';
 import { METHODOLOGY_URL, dataOriginShareDto, inventoryCoverageDto, methodologyDto } from '../../../testing/methodology';
 import { APPLIED_FACTORS_URL, INTENSITY_URL, appliedFactorsDto, intensityDto } from '../../../testing/my-emissions';
 import { provideTestApp, signInAs } from '../../../testing/providers';
+import { scopeDto } from '../../../testing/scope';
 import { SessionStore } from '../../core/auth/session.store';
 import { MethodologyFacade } from '../dashboard/methodology.facade';
 import { MyEmissionsComponent } from './my-emissions.component';
@@ -79,6 +80,27 @@ describe('MyEmissionsComponent', () => {
     expect(q('section-factors')).toBeNull();
     expect(text(q('period-text'))).toBe('1 ene – 31 dic 2026');
     expect(el().querySelector('h1')?.textContent).toContain('Mis emisiones');
+  });
+
+  it('con by_scope en la intensidad ofrece la pestaña «Alcance» entre Cifras y Factores y pinta el reparto', () => {
+    flush(FOOTPRINT_URL, footprintDto({ totals: { ...footprintDto().totals, kg_co2: 5250, trips_calculated: 10 } }));
+    flush(INTENSITY_URL, intensityDto({ by_scope: scopeDto() }));
+    flush(APPLIED_FACTORS_URL, appliedFactorsDto());
+    flush(METHODOLOGY_URL, methodologyDto());
+    settle();
+
+    expect(Array.from(el().querySelectorAll('[role="tab"]')).map((h) => text(h))).toEqual(['Cifras', 'Alcance', 'Factores aplicados', 'Metodología', 'Calidad del dato']);
+
+    goTab('scope');
+
+    expect(q('section-scope')).not.toBeNull();
+    expect(Array.from(q('scope-total')!.children).map((c) => text(c))).toEqual(['Total', '5.250', '10', '100,0 %']);
+  });
+
+  it('sin by_scope en la respuesta no hay pestaña «Alcance» (no se inventa un reparto)', () => {
+    loadAll();
+
+    expect(q('tab-scope')).toBeNull();
   });
 
   it('con cargas abre en el último periodo con datos (como el Resumen), lo ofrece en el selector y muestra su rango', () => {

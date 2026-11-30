@@ -8,6 +8,8 @@ describe('catálogo de errores de vehículos', () => {
       VEHICLE_NOT_FOUND: /Vuelve a la lista/,
       INVALID_PLATE: /formato correcto/,
       INVALID_VEHICLE_FIELD: /Revisa los campos marcados/,
+      PROVIDER_REQUIRES_THIRD_PARTY_OWNERSHIP: /contratados, de terceros o subcontratados/,
+      INVALID_PROVIDER_TAX_ID: /NIT del proveedor no es válido/,
     };
 
     for (const [code, expected] of Object.entries(codes)) expect(messageFor(code, 400)).withContext(code).toMatch(expected);

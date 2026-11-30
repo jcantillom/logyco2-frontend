@@ -61,6 +61,16 @@ describe('Consola Super Admin: pestaña «Vehículos» de una empresa (solo lect
     expect(q('[data-testid="view-detail"]')).not.toBeNull();
   });
 
+  it('muestra la propiedad y el alcance de cada vehículo pero no ofrece filtrar por propiedad (la consola no lo acepta)', () => {
+    render();
+    openVehicles([vehicleDto({ ownership: 'OWN', ghg_scope: 'SCOPE_1' })]);
+
+    expect(text('[data-testid="ownership-cell"]')).toBe('PropioAlcance 1');
+    q('[data-testid="more-filters"]')!.click();
+    fixture.detectChanges();
+    expect(q('[data-testid="filter-ownership"]')).toBeNull();
+  });
+
   it('el detalle de la empresa trae la pestaña «Vehículos» y no consulta nada hasta abrirla', () => {
     render();
 

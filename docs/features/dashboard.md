@@ -100,3 +100,6 @@ Sin cambios de estructura, tamaños ni scroll del Resumen; solo correcciones den
 - **Orden estable:** «Usuarios de la empresa» muestra 3 personas ordenadas por rol (admin, analista, consulta) y nombre; ya no se sortean.
 - **Barras:** `BarChartComponent` gana `labelExtremes` (por defecto `false`, mismo comportamiento para Reportes y Mis emisiones); el Resumen lo activa: solo la barra máxima y la última llevan cifra, el resto va en tooltip, `title` y tabla accesible.
 - **Accesibilidad:** zona de toque ≥ 24 px en «Ver todos los usuarios», «Ver detalle», «Metodología», fuentes de precios y la miga «Mi empresa» (margen negativo: sin sumar alto); el avatar de la barra superior usa `--c-accent` con `--c-sf` (≥ 4,5:1).
+
+## Reparto por alcance en «Resultado del periodo» (2026-11-30) [V código y pruebas]
+`ResultCardComponent` suma bajo «Medido · Estimado» una línea discreta (`result-scope`): barra de 4 px y «Alcance Sin clasificar 100,0 %» (o los alcances con kg), con título y texto accesible que explican cómo declarar la propiedad. Lee `totals.byScope` de la huella; solo con viajes calculados y con el campo presente. Ver [fleet-ownership-scope.md](fleet-ownership-scope.md).

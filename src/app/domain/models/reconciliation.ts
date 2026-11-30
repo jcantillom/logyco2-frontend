@@ -165,3 +165,114 @@ export interface SelectionResult {
 
 /** Máximo de candidatos que admite una decisión. */
 export const MAX_SHARED_DECISIONS = 500;
+
+/** Método con el que el servidor arma el consolidado: nunca una suma directa entre empresas. */
+export type ConsolidationMethod = 'UNA_CONTRIBUCION_POR_OPERACION_FISICA';
+
+export interface ConsolidationScope {
+  /** Las dos empresas del vínculo. */
+  readonly organizations: readonly { readonly id: string; readonly name: string }[];
+  readonly periodFrom: string | null;
+  readonly periodTo: string | null;
+  readonly method: ConsolidationMethod;
+  /** `ENDED`: solo lo ya acordado más lo independiente de la empresa que consulta. */
+  readonly linkStatus: ReconciliationLinkStatus;
+}
+
+export interface ConsolidationTotals {
+  readonly kgCo2: number;
+  readonly independentKgCo2: number;
+  readonly operationsKgCo2: number;
+  readonly operationsCounted: number;
+  /** Hay algo excluido o pendiente: el total no es el resultado completo. */
+  readonly partial: boolean;
+}
+
+/** Lo declarado por una empresa (viajes y kg CO₂): se informa por empresa, nunca sumado entre empresas. */
+export interface CompanyFigure {
+  readonly organizationId: string;
+  readonly name: string;
+  readonly trips: number;
+  readonly kgCo2: number;
+}
+
+/** Una de las declaraciones de una operación. De la otra empresa solo llegan lado, nombre y kg acordados: los identificadores vienen `null`. */
+export interface ConsolidatedDeclaration {
+  readonly side: Side;
+  readonly organizationName: string;
+  readonly mine: boolean;
+  readonly tripId: string | null;
+  readonly importFileId: string | null;
+  readonly rowNumber: number | null;
+  readonly kgCo2: number;
+}
+
+export type ConsolidatedOperationState = 'CONFIRMED' | 'CONFLICT_RESOLVED';
+
+export interface ConsolidatedOperation {
+  readonly operationId: string;
+  readonly tripDate: string;
+  readonly state: ConsolidatedOperationState;
+  /** Solo una de las dos declaraciones sigue en el inventario: cuenta una vez con la que queda. */
+  readonly singleDeclaration: boolean;
+  /** Lo que aporta la operación al total (UNA vez). */
+  readonly kgCo2: number;
+  readonly selectedSide: Side | null;
+  readonly declarations: readonly ConsolidatedDeclaration[];
+}
+
+export interface OperationCounts {
+  readonly confirmed: number;
+  readonly conflictResolved: number;
+  readonly conflictPending: number;
+  readonly possiblePending: number;
+  readonly distinct: number;
+}
+
+/** Cobertura por NÚMERO DE OPERACIONES conciliadas; no es la proporción de emisiones cubiertas. */
+export interface ConsolidationCoverage {
+  readonly reconciled: number;
+  readonly unresolved: number;
+  /** `null` si no hay operaciones por conciliar. */
+  readonly pct: number | null;
+}
+
+export interface ConsolidationExcluded {
+  readonly possiblePending: readonly CompanyFigure[];
+  readonly possiblePendingPairs: number;
+  readonly conflictsWithoutSelection: readonly CompanyFigure[];
+  readonly conflictsWithoutSelectionOperations: number;
+  readonly operationsWithoutInventoryDeclaration: number;
+  readonly pairsWithMissingSide: number;
+  readonly operationsSingleDeclaration: number;
+}
+
+export interface MonthFigure {
+  /** Mes `YYYY-MM`. */
+  readonly month: string;
+  readonly kgCo2: number;
+}
+
+export interface FuelFigure {
+  readonly fuelType: string;
+  readonly kgCo2: number;
+}
+
+/** Consolidado físico de un vínculo. Todas las cifras las calcula el servidor; el cliente no suma ni reparte nada. */
+export interface Consolidation {
+  readonly scope: ConsolidationScope;
+  readonly totals: ConsolidationTotals;
+  /** Lo independiente de cada empresa (con el vínculo finalizado, solo la de quien consulta). */
+  readonly independent: readonly CompanyFigure[];
+  /** Hasta 200 contribuciones (las primeras por fecha); el total de operaciones va en `totals.operationsCounted`. */
+  readonly operations: readonly ConsolidatedOperation[];
+  readonly operationsByState: OperationCounts;
+  readonly coverage: ConsolidationCoverage;
+  /** `null` si el vínculo finalizó: no se muestra nada vivo de la otra empresa. */
+  readonly excluded: ConsolidationExcluded | null;
+  readonly byMonth: readonly MonthFigure[];
+  readonly byFuel: readonly FuelFigure[];
+}
+
+/** Máximo de operaciones que lista el servidor en el consolidado. */
+export const MAX_CONSOLIDATED_OPERATIONS = 200;

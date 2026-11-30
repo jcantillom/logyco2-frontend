@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { buildUser, membership, ORG_ENVIA } from '../../../testing/builders';
 import { provideTestApp, signInAs } from '../../../testing/providers';
 import { vehicleDetailDto, vehicleDto, VEHICLES_ORG_URL } from '../../../testing/vehicles';
+import { AccessPolicy } from '../../core/auth/access-policy';
 import { SessionStore } from '../../core/auth/session.store';
 import { toVehicle } from '../../infrastructure/mappers/vehicles.mappers';
 import { VehicleDetailDto } from '../../infrastructure/dto/vehicles.dto';
@@ -187,5 +188,89 @@ describe('VehicleDetailComponent: detalle de un vehículo', () => {
     expect(text('[data-testid="history"]')).toContain('Actualizado desde Excel');
     expect(text('[data-testid="history"]')).toContain('Registrado desde Excel');
     expect(text('[data-testid="history"]')).toContain('Combustible: Gasolina → Diésel');
+  });
+
+  describe('propiedad, alcance y proveedor', () => {
+    const withProvider = (status: string | null, over: Partial<VehicleDetailDto> = {}): VehicleDetailDto =>
+      vehicleDetailDto({ ownership: 'THIRD_PARTY', ghg_scope: 'SCOPE_3_CAT4', provider_tax_id: '900.123.456', provider_name: 'Transportes Sur', provider_status: status, ...over });
+
+    it('sin propiedad declarada el alcance es «Sin clasificar» y explica cómo cambiarlo; no hay bloque de proveedor', () => {
+      open();
+
+      expect(fact('Propiedad')).toBe('Sin declarar');
+      expect(fact('Alcance GHG')).toContain('Sin clasificar');
+      expect(fact('Alcance GHG')).toContain('Declara la propiedad');
+      expect(el().querySelector('[data-testid="provider"]')).toBeNull();
+    });
+
+    it('con propiedad de transportista muestra el alcance 3 y el nombre y NIT del proveedor', () => {
+      open(withProvider('UNKNOWN_PROVIDER'));
+
+      expect(fact('Alcance GHG')).toContain('Alcance 3 · categoría 4');
+      expect(text('[data-testid="provider-name"]')).toBe('Transportes Sur');
+      expect(text('[data-testid="provider-tax-id"]')).toBe('900.123.456');
+    });
+
+    it('REGISTERED_LINKED: «Vinculado» sin acción', () => {
+      open(withProvider('REGISTERED_LINKED'));
+
+      expect(text('[data-testid="provider-status"] .badge')).toBe('Vinculado');
+      expect(text('[data-testid="provider-status-text"]')).toBe('Este proveedor está vinculado a tu empresa en LoGyCO₂.');
+      expect(el().querySelector('[data-testid="provider-link"]')).toBeNull();
+    });
+
+    it('REGISTERED_NOT_LINKED: la frase de vincular y el enlace a empresas vinculadas (/mi-empresa?tab=links) para quien puede verlas', () => {
+      open(withProvider('REGISTERED_NOT_LINKED'));
+
+      expect(text('[data-testid="provider-status-text"]')).toContain('Este proveedor está en LoGyCO₂. Puedes vincularlo para conciliar viajes.');
+      const link = el().querySelector<HTMLAnchorElement>('[data-testid="provider-link"]')!;
+
+      expect(link.getAttribute('href')).toBe('/mi-empresa?tab=links');
+      expect(link.textContent).toContain('empresas vinculadas');
+    });
+
+    it('REGISTERED_NOT_LINKED sin permiso para ver la empresa: solo la frase, sin enlace', () => {
+      TestBed.configureTestingModule({ imports: [VehicleDetailComponent], providers: provideTestApp() });
+      signInAs(buildUser({ memberships: [membership(ORG_ENVIA, ['ORG_ANALYST'])] }), TestBed.inject(SessionStore));
+      spyOn(TestBed.inject(AccessPolicy), 'can').and.returnValue(false);
+      http = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(VehicleDetailComponent);
+      fixture.componentRef.setInput('vehicle', toVehicle(vehicleDto()));
+      fixture.detectChanges();
+      http.expectOne(`${VEHICLES_ORG_URL}/vehicles/veh-1`).flush({ data: withProvider('REGISTERED_NOT_LINKED') });
+      http.expectOne('http://api.test/api/v1/emissions/vehicles').flush({ data: catalogDto() });
+      fixture.detectChanges();
+
+      expect(text('[data-testid="provider-status-text"]')).toContain('Puedes vincularlo');
+      expect(el().querySelector('[data-testid="provider-link"]')).toBeNull();
+    });
+
+    it('EXTERNAL_COUNTERPART es informativo, sin enlace', () => {
+      open(withProvider('EXTERNAL_COUNTERPART'));
+
+      expect(text('[data-testid="provider-status-text"]')).toBe('Está registrado como contraparte externa de tu empresa.');
+      expect(el().querySelector('[data-testid="provider-link"]')).toBeNull();
+    });
+
+    it('UNKNOWN_PROVIDER: «Este proveedor no está en LoGyCO₂» y nada de otra empresa', () => {
+      open(withProvider('UNKNOWN_PROVIDER'));
+
+      expect(text('[data-testid="provider-status-text"]')).toBe('Este proveedor no está en LoGyCO₂.');
+      expect(text('[data-testid="provider"]')).not.toContain('Vinculado');
+    });
+
+    it('sin estado del proveedor (consola de plataforma) no se pinta', () => {
+      open(withProvider(null));
+
+      expect(text('[data-testid="provider-name"]')).toBe('Transportes Sur');
+      expect(el().querySelector('[data-testid="provider-status"]')).toBeNull();
+    });
+
+    it('el historial rotula el NIT y el nombre del proveedor', () => {
+      open(withProvider(null, { history: [{ id: 'h', event: 'UPDATED', at: '2026-04-01T09:30:00Z', actor_name: 'Ana', changes: [{ field: 'provider_tax_id', before: null, after: '900123456' }, { field: 'provider_name', before: null, after: 'Transportes Sur' }] }] }));
+
+      expect(text('[data-testid="history"]')).toContain('NIT del proveedor: — → 900123456');
+      expect(text('[data-testid="history"]')).toContain('Proveedor: — → Transportes Sur');
+    });
   });
 });

@@ -1,6 +1,7 @@
 import { importFootprintDto } from '../../../testing/footprint';
-import { columnDto, importDetailDto, importSummaryDto, reviewDto } from '../../../testing/imports';
-import { importStatus, toImportCounts, toImportPeriod, toImportCreated, toImportDetail, toImportSummary } from './imports.mappers';
+import { VehicleCandidateDto } from '../dto/imports.dto';
+import { candidateDto, columnDto, importDetailDto, importSummaryDto, reviewDto } from '../../../testing/imports';
+import { importStatus, toImportCounts, toImportPeriod, toImportCreated, toImportDetail, toImportSummary, toVehicleCandidate } from './imports.mappers';
 
 describe('imports.mappers', () => {
   it('toImportSummary pasa a camelCase y mapea la cifra del historial', () => {
@@ -112,4 +113,23 @@ describe('toImportDetail: bloque footprint', () => {
     expect(toImportDetail(importDetailDto({ footprint: null })).footprint).toBeNull();
     expect(toImportDetail(importDetailDto({ footprint: importFootprintDto() })).footprint?.kgCo2).toBe(3200.5);
   });
+
+describe('toVehicleCandidate: propiedad y proveedor', () => {
+  const dto = (proposed: object): VehicleCandidateDto => ({ ...candidateDto(), proposed: { configuration_code: 'C3', model_year: 2019, fuel_type: 'DIESEL', vehicle_type: null, ...proposed } });
+
+  it('mapea la propiedad, el NIT original y el nombre', () => {
+    expect(toVehicleCandidate(dto({ ownership: 'THIRD_PARTY', provider_tax_id: '900.123.456-7', provider_name: 'Andina' })).proposed).toEqual(
+      jasmine.objectContaining({ ownership: 'THIRD_PARTY', providerTaxId: '900.123.456-7', providerName: 'Andina' }),
+    );
+  });
+
+  it('sin los campos (archivo anterior) quedan en null', () => {
+    expect(toVehicleCandidate(dto({})).proposed).toEqual(jasmine.objectContaining({ ownership: null, providerTaxId: null, providerName: null }));
+  });
+
+  it('una propiedad desconocida o UNKNOWN no se propone', () => {
+    expect(toVehicleCandidate(dto({ ownership: 'ALQUILADO' })).proposed.ownership).toBeNull();
+    expect(toVehicleCandidate(dto({ ownership: 'UNKNOWN' })).proposed.ownership).toBeNull();
+  });
+});
 });

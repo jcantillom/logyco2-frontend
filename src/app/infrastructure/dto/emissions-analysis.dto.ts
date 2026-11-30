@@ -1,3 +1,4 @@
+import { ScopeBreakdownDto } from './scope.dto';
 /** Contrato de `GET /organizations/{org}/emissions/analysis[/options]`. Los decimales pueden llegar como número o como cadena: el mapeador acepta ambos. */
 export type Dec = number | string;
 export type DecOrNull = Dec | null | undefined;
@@ -105,6 +106,7 @@ export interface AnalysisDto {
     readonly params?: Readonly<Record<string, unknown>>;
     readonly cta?: { readonly kind?: string; readonly params?: Readonly<Record<string, unknown>> } | null;
   }[];
+  readonly by_scope?: ScopeBreakdownDto;
   readonly methodology?: {
     readonly version?: string;
     readonly scope?: string;

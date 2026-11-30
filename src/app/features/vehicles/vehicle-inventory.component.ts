@@ -4,7 +4,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { AccessPolicy } from '../../core/auth/access-policy';
-import { Vehicle, VehicleFilter, VehicleStatus, VehicleSummary } from '../../domain/models/vehicles';
+import { Vehicle, VehicleFilter, VehicleOwnership, VehicleStatus, VehicleSummary } from '../../domain/models/vehicles';
+import { SCOPE_COLORS, SCOPE_SHORT_LABELS } from '../../shared/ui/scope/scope.view';
 import { watchFit } from '../../shared/ui/fit-height';
 import { formatCount } from '../../shared/ui/number-format';
 import { PaginationComponent } from '../../shared/ui/pagination.component';
@@ -16,7 +17,7 @@ import { VehicleInventory } from './vehicle-inventory';
 import { ORIGIN_LABELS, efficiencyListText, efficiencyText } from './vehicle-efficiency.view';
 import { DEFAULT_ROWS, rowsFor } from './vehicle-inventory.fit';
 import { UNRECOGNIZED_CONFIGURATION, UNRECOGNIZED_CONFIGURATION_HINT, isUnrecognizedConfiguration, vehicleTypeLabel } from './vehicles.display';
-import { FUEL_OPTIONS, SOURCE_LABELS, STATUS_LABELS, fuelLabel } from './vehicles.labels';
+import { FUEL_OPTIONS, OWNERSHIP_LABELS, SOURCE_LABELS, STATUS_LABELS, fuelLabel } from './vehicles.labels';
 import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/timing';
 
 /** Trazos de los íconos (viewBox 24, sin relleno). */
@@ -73,7 +74,7 @@ interface Tile {
       .filters select.input { min-height: 40px; width: auto; border-radius: 10px; }
       .tw { border: 1px solid var(--c-bd); border-radius: 14px; overflow: hidden; }
       .tbl { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 0.87rem; }
-      .tbl .c-plate { width: 14%; } .tbl .c-cfg { width: 15%; } .tbl .c-type { width: 21%; } .tbl .c-fuel { width: 9%; } .tbl .c-eff { width: 15%; } .tbl .c-year { width: 6%; } .tbl .c-state { width: 7%; } .tbl .c-date { width: 8%; } .tbl .c-act { width: 84px; }
+      .tbl .c-plate { width: 12%; } .tbl .c-cfg { width: 12%; } .tbl .c-type { width: 16%; } .tbl .c-fuel { width: 9%; } .tbl .c-own { width: 13%; } .tbl .c-eff { width: 14%; } .tbl .c-year { width: 6%; } .tbl .c-state { width: 7%; } .tbl .c-date { width: 8%; } .tbl .c-act { width: 84px; }
       .tbl th { text-align: left; height: 41px; padding: 0 14px; font-weight: 600; font-size: 0.82rem; color: var(--c-text2); background: var(--c-s2); white-space: nowrap; border-bottom: 1px solid var(--c-bd); }
       .tbl td { height: 54px; box-sizing: border-box; padding: 4px 14px; border-bottom: 1px solid var(--c-bd); vertical-align: middle; overflow: hidden; }
       .tbl tbody tr { height: 54px; }
@@ -86,6 +87,8 @@ interface Tile {
       .tbl tbody tr:last-child th { border-bottom: 0; }
       .tbl small { display: block; color: var(--c-mu); font-size: 0.76rem; }
       .tbl .nw { white-space: nowrap; }
+      .tbl .scope { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+      .tbl .scope i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sc); }
       .tbl .eff { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px 8px; }
       .tbl .acts { display: inline-flex; gap: 6px; }
       .ibtn { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 10px; cursor: pointer; background: var(--c-sf); border: 1px solid color-mix(in srgb, var(--c-primary) 40%, var(--c-sf)); color: var(--c-head); }
@@ -181,6 +184,12 @@ interface Tile {
               <option value="">Todas las configuraciones</option>
               @for (item of source().catalog.data()?.items ?? []; track item.code) { <option [value]="item.code" [selected]="item.code === source().filter().configuration">{{ item.code }}</option> }
             </select>
+            @if (!readOnly()) {
+              <select class="input" aria-label="Filtrar por propiedad" data-testid="filter-ownership" [value]="source().filter().ownership ?? ''" (change)="applyFilter({ ownership: $any($event.target).value || undefined })">
+                <option value="">Todas las propiedades</option>
+                @for (o of ownershipOptions; track o.value) { <option [value]="o.value" [selected]="o.value === source().filter().ownership">{{ o.label }}</option> }
+              </select>
+            }
           </div>
         }
 
@@ -213,7 +222,7 @@ interface Tile {
                   <caption class="sr-only">Vehículos de la empresa</caption>
                   <thead>
                     <tr>
-                      <th scope="col" class="c-plate">Placa</th><th scope="col" class="c-cfg">Configuración</th><th scope="col" class="c-type">Tipo</th><th scope="col" class="c-fuel">Combustible</th>@if (!readOnly()) { <th scope="col" class="c-eff">Rendimiento</th> }<th scope="col" class="c-year">Modelo</th>
+                      <th scope="col" class="c-plate">Placa</th><th scope="col" class="c-cfg">Configuración</th><th scope="col" class="c-type">Tipo</th><th scope="col" class="c-fuel">Combustible</th><th scope="col" class="c-own">Propiedad</th>@if (!readOnly()) { <th scope="col" class="c-eff">Rendimiento</th> }<th scope="col" class="c-year">Modelo</th>
                       <th scope="col" class="c-state">Estado</th><th scope="col" class="c-date">Fecha de registro</th><th scope="col" class="c-act"><span class="sr-only">Acciones</span></th>
                     </tr>
                   </thead>
@@ -224,6 +233,7 @@ interface Tile {
                         <td data-l="Configuración"><span class="tx">{{ v.configurationCode ?? '—' }}</span>@if (unrecognized(v)) { <small class="tx warn" data-testid="config-unrecognized" [attr.title]="unrecognizedHint">{{ unrecognizedText }}</small> }</td>
                         <td data-l="Tipo"><span class="tx2" [attr.title]="typeText(v)">{{ typeText(v) }}</span></td>
                         <td data-l="Combustible"><span class="tx">{{ fuelText(v.fuelType) }}</span></td>
+                        <td data-l="Propiedad" data-testid="ownership-cell"><span class="tx">{{ ownershipLabels[v.ownership] }}</span><small class="tx scope" [style.--sc]="scopeColor[v.ghgScope]" [attr.title]="scopeTitle(v)" data-testid="scope-chip"><i aria-hidden="true"></i>{{ scopeLabels[v.ghgScope] }}</small></td>
                         @if (!readOnly()) {
                           <td data-l="Rendimiento" data-testid="efficiency-cell">
                             @if (v.efficiency; as e) {
@@ -272,6 +282,10 @@ export class VehicleInventoryComponent {
   protected readonly sourceLabels = SOURCE_LABELS;
   protected readonly fuelOptions = FUEL_OPTIONS;
   protected readonly fuelText = fuelLabel;
+  protected readonly ownershipLabels = OWNERSHIP_LABELS;
+  protected readonly ownershipOptions = (Object.keys(OWNERSHIP_LABELS) as VehicleOwnership[]).map((value) => ({ value, label: OWNERSHIP_LABELS[value] }));
+  protected readonly scopeLabels = SCOPE_SHORT_LABELS;
+  protected readonly scopeColor = SCOPE_COLORS;
   protected readonly originLabels = ORIGIN_LABELS;
   protected readonly valueText = efficiencyListText;
   protected readonly fullText = efficiencyText;
@@ -309,6 +323,11 @@ export class VehicleInventoryComponent {
 
   protected typeText(v: Vehicle): string {
     return vehicleTypeLabel(v, this.source().catalog.data()?.items);
+  }
+
+  /** Tooltip del alcance: qué significa hoy para este vehículo (sin clasificar = propiedad sin declarar). */
+  protected scopeTitle(v: Vehicle): string {
+    return v.ghgScope === 'UNCLASSIFIED' ? 'Sin clasificar: declara la propiedad del vehículo para ubicar sus emisiones en un alcance.' : v.ghgScope === 'SCOPE_1' ? 'Alcance 1: flota propia.' : 'Alcance 3, categoría 4: transporte contratado.';
   }
 
   protected plateNote(v: Vehicle): string {

@@ -7,7 +7,7 @@ describe('footprint.mappers', () => {
     const f = toFootprint(footprintDto());
 
     expect(f.period).toEqual({ from: '2026-10-01', to: '2026-11-30' });
-    expect(f.totals).toEqual({ kgCo2: 5588.4016, tripsCalculated: 12, tripsPending: 4, tripsBlocked: 2, tripsDuplicate: 1, tripsPossibleDuplicate: 0, coverageTripsPct: 66.7, partial: true, measuredKgCo2: 2499.2521, estimatedKgCo2: 3089.1495, measuredTrips: 7, estimatedTrips: 5, byOrigin: null });
+    expect(f.totals).toEqual({ kgCo2: 5588.4016, tripsCalculated: 12, tripsPending: 4, tripsBlocked: 2, tripsDuplicate: 1, tripsPossibleDuplicate: 0, coverageTripsPct: 66.7, partial: true, measuredKgCo2: 2499.2521, estimatedKgCo2: 3089.1495, measuredTrips: 7, estimatedTrips: 5, byOrigin: null, byScope: null });
     expect(f.byMonth[0]).toEqual({ month: '2026-10', kgCo2: 1825.6343, tripsCalculated: 6 });
     expect(f.byFuel[1]).toEqual({ fuelCode: 'NATURAL_GAS', name: 'Gas natural', kgCo2: 1388.3016, consumption: [{ unit: 'm3', quantity: 700 }] });
     expect(f.periods[0]).toEqual({ start: '2026-08-01', end: '2026-09-30', kgCo2: 4000 });

@@ -5,6 +5,8 @@ import { ImportCounts } from '../../domain/models/imports';
 import { ACCENT_CARD_STYLES } from '../../shared/ui/accent-card.styles';
 import { HEADER_CHIP_STYLES } from '../../shared/ui/icon-chip.styles';
 import { createRotation } from '../../shared/ui/rotation';
+import { ScopeBarComponent } from '../../shared/ui/scope/scope-bar.component';
+import { SCOPE_NOTE, UNCLASSIFIED_HELP, hasScopeKg, hasUnclassified, scopeCellText, scopeSummary } from '../../shared/ui/scope/scope.view';
 import { ROUTES_ATTRIBUTION } from '../imports/imports.labels';
 import { coverageHint, measuredEstimatedHint, measuredEstimatedLine, tripsInScope, withPossibleDuplicates } from '../../shared/ui/footprint.format';
 import { hasEmissions, noEmissionsText } from './footprint.view';
@@ -22,6 +24,7 @@ const BOX = 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9';
  */
 @Component({
   selector: 'app-period-result-card',
+  imports: [ScopeBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(mouseenter)': 'rotation.hovering.set(true)',
@@ -64,6 +67,11 @@ const BOX = 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9';
       .note { display: block; font-size: 0.74rem; line-height: 1.2; color: var(--c-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       /* «Medido X kg · Estimado Y kg»: las dos cifras siempre visibles; si no caben en una línea se parte en dos (nunca se recorta lo que explica el total). */
       .note.wrap { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; cursor: help; }
+      /* Reparto por alcance: una línea discreta (barra de 4 px y texto corto) bajo «Medido · Estimado»; el detalle completo va en el título y en «Mis emisiones → Alcance». */
+      .scopeline { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.74rem; line-height: 1.2; color: var(--c-text2); cursor: help; }
+      .scopeline app-scope-bar { flex: 0 0 56px; --scope-bar-h: 4px; }
+      .scopeline .st { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .scopeline .st b { font-weight: 650; color: var(--c-head); }
       .wait { display: flex; align-items: center; gap: 12px; }
       .leaf { flex: none; width: 36px; height: 36px; fill: color-mix(in srgb, var(--card-accent) 14%, transparent); stroke: var(--c-success); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.7; }
       .help { display: block; font-size: 0.78rem; color: var(--c-text2); }
@@ -134,6 +142,7 @@ const BOX = 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9';
                   </div>
                 }
                 @if (split(); as s) { <span class="split" aria-hidden="true" data-testid="result-split"><i class="m" [style.flex-grow]="s.measured"></i><i class="e" [style.flex-grow]="s.estimated"></i>@if (s.reference > 0) { <i class="r" data-testid="result-split-reference" [style.flex-grow]="s.reference"></i> }</span> }
+                @if (scope(); as sc) { <span class="scopeline" data-testid="result-scope" [attr.title]="sc.title"><app-scope-bar [scope]="sc.breakdown" [interactive]="false" /><span class="st"><b>Alcance</b> {{ sc.text }}</span><span class="sr-only" data-testid="result-scope-hint">. {{ sc.title }}</span></span> }
                 @if (measured(); as m) { <span class="note wrap" data-testid="result-measured" [attr.title]="m.hint">{{ m.line }}<span class="sr-only" data-testid="result-measured-hint">. {{ m.hint }}</span></span> }
               } @else {
                 <div class="wait">
@@ -238,6 +247,15 @@ export class ResultCardComponent {
     const f = this.footprint();
 
     return hasEmissions(f) ? { line: measuredEstimatedLine(f.totals), hint: measuredEstimatedHint(f.totals) } : null;
+  });
+  /** Reparto por alcance del periodo (solo con emisiones y con `by_scope` del servidor): texto corto para la línea y el detalle completo para el título. */
+  protected readonly scope = computed(() => {
+    const f = this.footprint();
+    const breakdown = f?.totals.byScope ?? null;
+
+    if (!hasEmissions(f) || !breakdown || !hasScopeKg(breakdown)) return null;
+
+    return { breakdown, text: scopeCellText(breakdown), title: [scopeSummary(breakdown), hasUnclassified(breakdown) ? UNCLASSIFIED_HELP : SCOPE_NOTE].join('. ') };
   });
   /** Proporción medido / estimado del total (barra fina sobre la línea «Medido · Estimado»); solo si hay algo calculado. */
   protected readonly split = computed(() => {

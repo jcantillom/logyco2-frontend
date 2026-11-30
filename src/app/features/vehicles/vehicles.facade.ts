@@ -9,6 +9,7 @@ import { NewVehicle, Vehicle, VehicleChanges, VehicleDetail, VehicleFilter, Vehi
 import { EmissionsRepository } from '../../domain/repositories/emissions.repositories';
 import { VehiclesRepository } from '../../domain/repositories/vehicles.repositories';
 import { VehicleInventory } from './vehicle-inventory';
+import { VehicleProvidersFacade } from './vehicle-providers.facade';
 import { DEFAULT_ROWS } from './vehicle-inventory.fit';
 
 /** Registros por página de la tabla cuando la pantalla no mide su alto disponible. */
@@ -24,6 +25,7 @@ export class VehiclesFacade implements VehicleInventory {
   private readonly emissions = inject(EmissionsRepository);
   private readonly context = inject(OrganizationContext);
   private readonly registry = inject(ContextResetRegistry);
+  private readonly providers = inject(VehicleProvidersFacade);
 
   readonly summary = this.registry.track(new ScopedResource<VehicleSummary>());
   readonly list = this.registry.track(new ScopedResource<Page<Vehicle>>());
@@ -105,6 +107,7 @@ export class VehiclesFacade implements VehicleInventory {
   private refresh(): void {
     this.loadSummary();
     this.loadList();
+    this.providers.refresh();
   }
 
   private organizationId(): string {

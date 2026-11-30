@@ -1,4 +1,5 @@
 import { AnalysisFinding, AnalysisRow, CompareMode, ContributorDimension, EmissionsAnalysis, FindingSeverity } from '../../domain/models/emissions-analysis';
+import { scopeRows } from '../../shared/ui/scope/scope.view';
 import { compactPeriodText } from '../my-emissions/my-emissions.view';
 
 /** Lógica pura de «Análisis de emisiones» (sin Angular): formatos es-CO, deltas, comparación en palabras, hallazgos y niveles de ajuste al alto. */
@@ -124,13 +125,15 @@ export interface BreakdownRowView {
 /** Nombre corto cuando el catálogo lo da; el nombre completo va en el `title`. */
 export const rowLabel = (row: AnalysisRow): string => row.shortName ?? row.name;
 
-export type BreakdownView = 'configuration' | 'route';
+export type BreakdownView = 'configuration' | 'route' | 'scope';
 
 /**
  * Filas de la dona y su tabla: por configuración (con «Otras» del servidor) o por ruta (las del servidor, más «Otras rutas» y «Sin ruta identificada» si existen).
  * Sin números inventados: cada fila sale del servidor; `limit` solo recorta lo que se muestra (lo recortado se agrupa en «Otras» sumando kg reales).
  */
 export function breakdownRows(analysis: EmissionsAnalysis, view: BreakdownView, limit: number): readonly BreakdownRowView[] {
+  if (view === 'scope') return scopeBreakdownRows(analysis);
+
   const source: AnalysisRow[] =
     view === 'configuration'
       ? [...analysis.byConfiguration]
@@ -166,6 +169,28 @@ export function breakdownRows(analysis: EmissionsAnalysis, view: BreakdownView, 
     deltaPct: analysis.comparison.available ? r.deltaPct : null,
     };
   });
+}
+
+/** Por alcance GHG: las filas con emisiones o viajes, en el orden fijo (Alcance 1, Alcance 3 · categoría 4, sin clasificar), con el color de cada alcance y el % del servidor. Sin `by_scope` no hay filas. */
+function scopeBreakdownRows(analysis: EmissionsAnalysis): readonly BreakdownRowView[] {
+  if (!analysis.byScope) return [];
+
+  return scopeRows(analysis.byScope)
+    .filter((r) => r.kg > 0 || r.trips > 0)
+    .map((r) => ({
+      key: r.scope,
+      name: r.label,
+      title: `${r.label}: ${r.hint}`,
+      kg: r.kg,
+      tonnes: tonnesText(r.kg),
+      share: r.pct ?? 0,
+      shareText: r.pctText,
+      color: r.color,
+      isOther: false,
+      code: null,
+      label: `${r.label} · ${r.hint}`,
+      deltaPct: null,
+    }));
 }
 
 const sum = <T>(items: readonly T[], pick: (item: T) => number): number => items.reduce((total, item) => total + pick(item), 0);

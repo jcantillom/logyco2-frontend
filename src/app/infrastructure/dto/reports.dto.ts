@@ -1,4 +1,5 @@
 import { MethodologyRefDto } from './methodology.dto';
+import { ScopeBreakdownDto } from './scope.dto';
 
 export interface ReportOriginShareDto {
   readonly key: string;
@@ -32,6 +33,7 @@ export interface ReportMeasuresDto {
   readonly tkm_trips: number;
   readonly by_origin: readonly ReportOriginShareDto[];
   readonly coverage: ReportCoverageDto;
+  readonly by_scope?: ScopeBreakdownDto;
 }
 
 export interface ReportGroupDto extends ReportMeasuresDto {

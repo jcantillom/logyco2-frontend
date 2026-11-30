@@ -1,5 +1,5 @@
-import { activeLinkDto, conflictCandidateDto, operationDto, ownDeclarationDto, reconciliationLinkDto, sharedCandidateDto, visibleCandidateDto } from '../../../testing/reconciliation';
-import { toDecisionResult, toReconciliationLink, toRescanResult, toSelectionResult, toSharedCandidate, toSharedOperation } from './reconciliation.mappers';
+import { activeLinkDto, conflictCandidateDto, consolidationDto, partialExcludedDto, operationDto, ownDeclarationDto, reconciliationLinkDto, sharedCandidateDto, visibleCandidateDto } from '../../../testing/reconciliation';
+import { toConsolidation, toDecisionResult, toReconciliationLink, toRescanResult, toSelectionResult, toSharedCandidate, toSharedOperation } from './reconciliation.mappers';
 
 describe('reconciliation.mappers', () => {
   it('el vínculo conserva las dos autorizaciones: las propias completas y de la otra empresa solo los dos booleanos', () => {
@@ -88,5 +88,54 @@ describe('reconciliation.mappers', () => {
     delete (bare as { data_comparison?: unknown }).data_comparison;
     delete (bare as { superseded?: unknown }).superseded;
     expect(toSharedCandidate(bare)).toEqual(jasmine.objectContaining({ dataComparison: null, superseded: false }));
+  });
+
+  describe('toConsolidation', () => {
+    it('traduce el consolidado tal como lo entrega el servidor, sin calcular ninguna cifra', () => {
+      const dto = consolidationDto({ totals: { kg_co2: 7, independent_kg_co2: 1, operations_kg_co2: 2, operations_counted: 3, partial: true } });
+      const result = toConsolidation(dto);
+
+      expect(result.totals).toEqual({ kgCo2: 7, independentKgCo2: 1, operationsKgCo2: 2, operationsCounted: 3, partial: true });
+      expect(result.scope.method).toBe('UNA_CONTRIBUCION_POR_OPERACION_FISICA');
+      expect(result.independent.map((i) => [i.name, i.trips, i.kgCo2])).toEqual([['ENVIA', 10, 1000.5], ['Transportadora B', 4, 400]]);
+      expect(result.byMonth).toEqual([{ month: '2026-09', kgCo2: 900.5 }, { month: '2026-10', kgCo2: 1000 }]);
+      expect(result.byFuel[0]).toEqual({ fuelType: 'DIESEL', kgCo2: 1500.5 });
+      expect(result.coverage).toEqual({ reconciled: 2, unresolved: 0, pct: 100 });
+      expect(result.operationsByState.conflictResolved).toBe(1);
+    });
+
+    it('de la otra empresa los identificadores se conservan nulos; de la propia llegan completos', () => {
+      const [own, other] = toConsolidation(consolidationDto()).operations[0].declarations;
+
+      expect(own).toEqual(jasmine.objectContaining({ mine: true, tripId: 'trip-own-1', importFileId: 'imp-1', rowNumber: 14 }));
+      expect(other).toEqual({ side: 'B', organizationName: 'Transportadora B', mine: false, tripId: null, importFileId: null, rowNumber: null, kgCo2: 300 });
+    });
+
+    it('con el vínculo finalizado `excluded` es nulo; con uno vigente trae cada empresa por separado', () => {
+      const ended = toConsolidation(consolidationDto({ excluded: null, scope: { ...consolidationDto().scope, link_status: 'ENDED' } }));
+
+      expect(ended.excluded).toBeNull();
+      expect(ended.scope.linkStatus).toBe('ENDED');
+
+      const partial = toConsolidation(consolidationDto({ excluded: partialExcludedDto() })).excluded!;
+
+      expect(partial.possiblePendingPairs).toBe(3);
+      expect(partial.possiblePending.map((f) => [f.name, f.kgCo2])).toEqual([['ENVIA', 120], ['Transportadora B', 150]]);
+      expect(partial.conflictsWithoutSelection.map((f) => f.kgCo2)).toEqual([80, 95]);
+      expect(partial.operationsWithoutInventoryDeclaration).toBe(2);
+      expect(partial.pairsWithMissingSide).toBe(1);
+      expect(partial.operationsSingleDeclaration).toBe(1);
+    });
+
+    it('un estado o lado desconocido no inventa nada: la operación queda confirmada y sin lado elegido', () => {
+      const op = toConsolidation(consolidationDto({ operations: [{ ...consolidationDto().operations[0], state: 'OTHER', selected_side: 'Z' }] })).operations[0];
+
+      expect(op.state).toBe('CONFIRMED');
+      expect(op.selectedSide).toBeNull();
+    });
+
+    it('un porcentaje de cobertura nulo se conserva nulo', () => {
+      expect(toConsolidation(consolidationDto({ coverage: { reconciled: 0, unresolved: 0, pct: null } })).coverage.pct).toBeNull();
+    });
   });
 });

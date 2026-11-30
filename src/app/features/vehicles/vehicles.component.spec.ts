@@ -102,7 +102,7 @@ describe('VehiclesComponent: Mis vehículos', () => {
     init([vehicleDto(), vehicleDto({ id: 'veh-2', plate: 'XYZ987', plate_original: 'XYZ987', configuration_code: 'C1', configuration_recognized: false, fuel_type: 'NATURAL_GAS', model_year: null })]);
 
     expect(Array.from(el().querySelectorAll('thead th')).map((th) => th.textContent!.trim())).toEqual([
-      'Placa', 'Configuración', 'Tipo', 'Combustible', 'Rendimiento', 'Modelo', 'Estado', 'Fecha de registro', 'Acciones',
+      'Placa', 'Configuración', 'Tipo', 'Combustible', 'Propiedad', 'Rendimiento', 'Modelo', 'Estado', 'Fecha de registro', 'Acciones',
     ]);
     expect(el().querySelector('table caption')).not.toBeNull();
     const rows = Array.from(el().querySelectorAll('tbody tr'));
@@ -232,7 +232,7 @@ describe('VehiclesComponent: Mis vehículos', () => {
     click('[data-testid="more-filters"]');
     expect(q('[data-testid="more-filters"]')!.getAttribute('aria-expanded')).toBe('true');
     const selects = el().querySelectorAll<HTMLSelectElement>('[data-testid="vehicle-filters"] select');
-    expect(Array.from(selects).map((s) => s.getAttribute('aria-label'))).toEqual(['Filtrar por estado', 'Filtrar por combustible', 'Filtrar por configuración']);
+    expect(Array.from(selects).map((s) => s.getAttribute('aria-label'))).toEqual(['Filtrar por estado', 'Filtrar por combustible', 'Filtrar por configuración', 'Filtrar por propiedad']);
     expect(Array.from(selects[1].options).map((o) => o.textContent!.trim())).toEqual(['Todos los combustibles', 'Diésel', 'Gasolina', 'Gas natural', 'Eléctrico', 'Híbrido', 'Otro']);
     expect(Array.from(selects[2].options).map((o) => o.value)).toContain('C2S1');
 
@@ -252,6 +252,36 @@ describe('VehiclesComponent: Mis vehículos', () => {
     fixture.detectChanges();
 
     expect(text('[data-testid="more-filters"] i')).toBe('2');
+  });
+
+  it('el filtro de propiedad se envía como ?ownership= y cuenta como filtro activo; «Todas» lo quita', () => {
+    init();
+    click('[data-testid="more-filters"]');
+    const select = q<HTMLSelectElement>('[data-testid="filter-ownership"]')!;
+
+    expect(Array.from(select.options).map((o) => o.textContent!.trim())).toEqual(['Todas las propiedades', 'Sin declarar', 'Propio', 'Contratado', 'De terceros', 'Subcontratado']);
+    select.value = 'THIRD_PARTY';
+    select.dispatchEvent(new Event('change'));
+    const req = listRequest();
+    expect(req.request.params.get('ownership')).toBe('THIRD_PARTY');
+    req.flush(pagedBody([vehicleDto({ ownership: 'THIRD_PARTY', ghg_scope: 'SCOPE_3_CAT4' })]));
+    fixture.detectChanges();
+    expect(text('[data-testid="more-filters"] i')).toBe('1');
+
+    select.value = '';
+    select.dispatchEvent(new Event('change'));
+    const all = listRequest();
+    expect(all.request.params.has('ownership')).toBeFalse();
+    all.flush(pagedBody([vehicleDto()]));
+  });
+
+  it('la columna «Propiedad» muestra la propiedad y su alcance (sin clasificar cuando no se declaró), sin agregar una columna de alcance', () => {
+    init([vehicleDto(), vehicleDto({ id: 'v2', plate: 'OWN001', ownership: 'OWN', ghg_scope: 'SCOPE_1' }), vehicleDto({ id: 'v3', plate: 'TER001', ownership: 'CONTRACTED', ghg_scope: 'SCOPE_3_CAT4' })]);
+    const cells = Array.from(el().querySelectorAll('[data-testid="ownership-cell"]')).map((c) => c.textContent!.replace(/\s+/g, ' ').trim());
+
+    expect(cells).toEqual(['Sin declararSin clasificar', 'PropioAlcance 1', 'ContratadoAlcance 3']);
+    expect(el().querySelectorAll('[data-testid="scope-chip"]')[0].getAttribute('title')).toContain('declara la propiedad');
+    expect(el().querySelectorAll('[data-testid="scope-chip"]')[2].getAttribute('title')).toBe('Alcance 3, categoría 4: transporte contratado.');
   });
 
   it('pagina con el componente de la plataforma y conserva los filtros al cambiar de página', () => {

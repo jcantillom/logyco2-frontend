@@ -1,20 +1,22 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, untracked, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AccessPolicy } from '../../core/auth/access-policy';
 import { FreightVehicle } from '../../domain/models/emissions';
 import { Vehicle, VehicleDetail } from '../../domain/models/vehicles';
 import { CloseOnBackdropDirective } from '../../shared/ui/close-on-backdrop.directive';
+import { SCOPE_COLORS, SCOPE_HINTS, SCOPE_LABELS } from '../../shared/ui/scope/scope.view';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { VehicleDiagramComponent } from '../../shared/ui/vehicle-diagram/vehicle-diagram.component';
 import { VehicleInventory } from './vehicle-inventory';
 import { VehiclesFacade } from './vehicles.facade';
 import { UNRECOGNIZED_CONFIGURATION_HINT, isUnrecognizedConfiguration, vehicleTypeLabel } from './vehicles.display';
-import { OWNERSHIP_LABELS, SOURCE_LABELS, STATUS_LABELS, changeValue, eventLabel, fieldLabel, fuelLabel } from './vehicles.labels';
+import { OWNERSHIP_LABELS, PROVIDER_STATUS_LABELS, PROVIDER_STATUS_TEXTS, SOURCE_LABELS, STATUS_LABELS, changeValue, eventLabel, fieldLabel, fuelLabel } from './vehicles.labels';
 
 /** Panel de consulta de un vehículo: identificación, dibujo de su configuración, características e historial. */
 @Component({
   selector: 'app-vehicle-detail',
-  imports: [DatePipe, CloseOnBackdropDirective, StatusBadgeComponent, VehicleDiagramComponent],
+  imports: [DatePipe, RouterLink, CloseOnBackdropDirective, StatusBadgeComponent, VehicleDiagramComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     `
@@ -37,6 +39,11 @@ import { OWNERSHIP_LABELS, SOURCE_LABELS, STATUS_LABELS, changeValue, eventLabel
       dl.facts dt { font-size: 0.78rem; color: var(--c-mu); }
       dl.facts dd { margin: 2px 0 0; font-weight: 600; color: var(--c-head); overflow-wrap: anywhere; }
       dl.facts dd small { display: block; font-weight: 400; color: var(--c-mu); }
+      .scope i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--sc); }
+      .provider { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--c-bd); border-radius: 12px; background: var(--c-s2); }
+      .provider p { margin: 0; font-size: 0.9rem; color: var(--c-text2); }
+      .provider .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+      .provider a { font-weight: 650; color: var(--c-accent); }
       ol.history { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
       ol.history li { padding: 8px 12px; border: 1px solid var(--c-bd); border-radius: 10px; background: var(--c-sf); font-size: 0.86rem; }
       ol.history .top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
@@ -89,10 +96,29 @@ import { OWNERSHIP_LABELS, SOURCE_LABELS, STATUS_LABELS, changeValue, eventLabel
               <div><dt>Tecnología</dt><dd data-testid="vehicle-technology">{{ d.technology ?? '—' }} @if (d.technologyOriginal && d.technologyOriginal !== d.technology) { <small>Como llegó: {{ d.technologyOriginal }}</small> }</dd></div>
               <div><dt>Capacidad</dt><dd>{{ d.capacityTons === null ? '—' : d.capacityTons + ' t' }}</dd></div>
               <div><dt>Propiedad</dt><dd data-testid="ownership">{{ ownershipText() }}</dd></div>
+              <div><dt>Alcance GHG</dt><dd class="scope" data-testid="ghg-scope" [style.--sc]="scopeColor[d.ghgScope]"><i aria-hidden="true"></i>{{ scopeLabels[d.ghgScope] }}<small>{{ d.ghgScope === 'UNCLASSIFIED' ? 'Declara la propiedad para ubicar sus emisiones en un alcance.' : scopeHints[d.ghgScope] }}</small></dd></div>
               <div><dt>Origen del registro</dt><dd>{{ sourceText() }}</dd></div>
               <div><dt>Fecha de registro</dt><dd>{{ d.createdAt | date: 'd MMM y' }}</dd></div>
             </dl>
           </section>
+
+          @if (d.providerTaxId || d.providerName) {
+            <section aria-labelledby="vd-provider">
+              <h3 id="vd-provider">Proveedor</h3>
+              <div class="provider" data-testid="provider">
+                <dl class="facts">
+                  <div><dt>Nombre del proveedor</dt><dd data-testid="provider-name">{{ d.providerName ?? '—' }}</dd></div>
+                  <div><dt>NIT del proveedor</dt><dd data-testid="provider-tax-id">{{ d.providerTaxId ?? '—' }}</dd></div>
+                </dl>
+                @if (d.providerStatus; as s) {
+                  <div class="row" data-testid="provider-status">
+                    <app-status-badge [label]="providerLabels[s]" />
+                    <p data-testid="provider-status-text">{{ providerTexts[s] }}@if (s === 'REGISTERED_NOT_LINKED' && canLink()) { <a routerLink="/mi-empresa" [queryParams]="{ tab: 'links' }" data-testid="provider-link">Ir a empresas vinculadas</a> }</p>
+                  </div>
+                }
+              </div>
+            </section>
+          }
 
           <section aria-labelledby="vd-history">
             <h3 id="vd-history">Historial</h3>
@@ -154,6 +180,8 @@ export class VehicleDetailComponent {
   readonly edit = output<VehicleDetail>();
 
   protected readonly canManage = computed(() => !this.readOnly() && this.access.can('vehicles:manage'));
+  /** Quien puede ver «Datos de mi empresa» (donde viven las empresas vinculadas) recibe el enlace; los demás solo leen la frase. */
+  protected readonly canLink = computed(() => !this.readOnly() && this.access.can('organizations:read'));
   protected readonly detail = computed(() => {
     const data = this.inv().detail.data();
 
@@ -175,6 +203,11 @@ export class VehicleDetailComponent {
   protected readonly unrecognized = isUnrecognizedConfiguration;
   protected readonly unrecognizedHint = UNRECOGNIZED_CONFIGURATION_HINT;
   protected readonly eventText = eventLabel;
+  protected readonly providerLabels = PROVIDER_STATUS_LABELS;
+  protected readonly providerTexts = PROVIDER_STATUS_TEXTS;
+  protected readonly scopeLabels = SCOPE_LABELS;
+  protected readonly scopeHints = SCOPE_HINTS;
+  protected readonly scopeColor = SCOPE_COLORS;
   protected readonly fieldText = fieldLabel;
 
   constructor() {

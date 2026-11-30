@@ -1,5 +1,8 @@
+import { GhgScope } from '../../domain/models/ghg-scope';
+import { VehicleProvider } from '../../domain/models/vehicle-providers';
 import {
   NewVehicle,
+  ProviderStatus,
   Vehicle,
   VehicleChange,
   VehicleChanges,
@@ -16,15 +19,19 @@ import {
   VehicleDto,
   VehicleHistoryEntryDto,
   VehiclePatchDto,
+  VehicleProviderDto,
   VehicleSummaryDto,
 } from '../dto/vehicles.dto';
 import { toVehicleEfficiency } from './vehicle-efficiency.mappers';
 
 const OWNERSHIPS: readonly VehicleOwnership[] = ['UNKNOWN', 'OWN', 'CONTRACTED', 'THIRD_PARTY', 'SUBCONTRACTED'];
 
+const SCOPES: readonly GhgScope[] = ['SCOPE_1', 'SCOPE_3_CAT4', 'UNCLASSIFIED'];
+const PROVIDER_STATUSES: readonly ProviderStatus[] = ['REGISTERED_LINKED', 'REGISTERED_NOT_LINKED', 'EXTERNAL_COUNTERPART', 'UNKNOWN_PROVIDER'];
+
 const known = <T extends string>(options: readonly T[], value: string, fallback: T): T => options.find((option) => option === value) ?? fallback;
 
-/** Cuerpo JSON solo con los campos informados (el servidor distingue «no enviado» de «vacío»). */
+/** Cuerpo JSON solo con los campos informados (el servidor distingue «no enviado» de «vacío»); un `null` explícito se conserva porque limpia el dato. */
 const defined = <T extends object>(body: T): T => Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined)) as T;
 
 /** Valor de un campo en el historial: siempre texto o `null`, venga como venga del servidor. */
@@ -35,6 +42,12 @@ const ownership = (value: string): VehicleOwnership => known(OWNERSHIPS, value, 
 
 /** Un estado desconocido se trata como el más restrictivo (inactivo), nunca como activo. */
 const vehicleStatus = (value: string): VehicleStatus => (value === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE');
+
+/** El alcance nunca se supone: uno que el cliente no conoce (o ausente) es «sin clasificar», jamás propio. */
+const ghgScope = (value: string | undefined): GhgScope => known(SCOPES, value ?? '', 'UNCLASSIFIED');
+
+/** Sin proveedor no hay estado; con proveedor, uno desconocido se trata como «no reconocido» (el más conservador). */
+const providerStatus = (value: string | null | undefined): ProviderStatus | null => (value === null || value === undefined ? null : known(PROVIDER_STATUSES, value, 'UNKNOWN_PROVIDER'));
 
 export function toVehicle(dto: VehicleDto): Vehicle {
   return {
@@ -51,6 +64,10 @@ export function toVehicle(dto: VehicleDto): Vehicle {
     technologyOriginal: dto.technology_original ?? null,
     capacityTons: dto.capacity_tons,
     ownership: ownership(dto.ownership),
+    ghgScope: ghgScope(dto.ghg_scope),
+    providerTaxId: dto.provider_tax_id ?? null,
+    providerName: dto.provider_name ?? null,
+    providerStatus: providerStatus(dto.provider_status),
     status: vehicleStatus(dto.status),
     // Un origen que el cliente no conoce se muestra como registro manual, el de siempre.
     source: dto.source === 'IMPORT' ? 'IMPORT' : 'MANUAL',
@@ -90,6 +107,8 @@ export function vehicleBody(vehicle: NewVehicle): VehicleCreateDto {
     technology: vehicle.technology,
     capacity_tons: vehicle.capacityTons,
     ownership: vehicle.ownership,
+    provider_tax_id: vehicle.providerTaxId,
+    provider_name: vehicle.providerName,
   });
 }
 
@@ -102,7 +121,20 @@ export function vehiclePatchBody(changes: VehicleChanges): VehiclePatchDto {
     technology: changes.technology,
     capacity_tons: changes.capacityTons,
     ownership: changes.ownership,
+    provider_tax_id: changes.providerTaxId,
+    provider_name: changes.providerName,
     status: changes.status,
     confirm_structural: changes.confirmStructural,
   });
 }
+
+export const toVehicleProvider = (dto: VehicleProviderDto): VehicleProvider => ({
+  taxId: dto.provider_tax_id ?? null,
+  taxIdNormalized: dto.provider_tax_id_normalized ?? null,
+  name: dto.provider_name ?? null,
+  vehicles: dto.vehicles,
+  activeVehicles: dto.active_vehicles,
+  status: providerStatus(dto.provider_status) ?? 'UNKNOWN_PROVIDER',
+  kgCo2: dto.kg_co2 ?? null,
+  trips: dto.trips ?? null,
+});

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { pagedBody, summaryDto, vehicleDetailDto, vehicleDto, VEHICLES_ORG_URL } from '../../../testing/vehicles';
 import { ORG_ENVIA } from '../../../testing/builders';
 import { provideTestApp } from '../../../testing/providers';
+import { toAppError } from '../../core/errors/http-error-mapper';
 import { PlatformVehiclesRepository, VehiclesRepository } from '../../domain/repositories/vehicles.repositories';
 
 const ORG = ORG_ENVIA.id;
@@ -55,6 +56,63 @@ describe('HttpVehiclesRepository', () => {
     req.flush(pagedBody([vehicleDto()], 21, 10, 2));
 
     expect(total).toBe(21);
+  });
+
+  it('list: el filtro de propiedad viaja como ownership y el de plataforma no lo envía', () => {
+    repo.list(ORG, { page: 1, pageSize: 10 }, { ownership: 'THIRD_PARTY' }).subscribe();
+
+    const req = http.expectOne((r) => r.url === `${VEHICLES_ORG_URL}/vehicles`);
+    expect(req.request.params.get('ownership')).toBe('THIRD_PARTY');
+    req.flush(pagedBody([vehicleDto()]));
+
+    TestBed.inject(PlatformVehiclesRepository).list(ORG, { page: 1, pageSize: 10 }, { ownership: 'OWN' }).subscribe();
+    const platform = http.expectOne((r) => r.url.endsWith(`/platform/organizations/${ORG}/vehicles`));
+    expect(platform.request.params.has('ownership')).toBeFalse();
+    platform.flush(pagedBody([vehicleDto()]));
+  });
+
+  it('create y update: el proveedor viaja en el cuerpo y un null explícito lo limpia', () => {
+    repo.create(ORG, { plate: 'ABC123', ownership: 'CONTRACTED', providerTaxId: '900123456', providerName: 'Transportes Sur' }).subscribe();
+    const post = http.expectOne(`${VEHICLES_ORG_URL}/vehicles`);
+    expect(post.request.body).toEqual({ plate: 'ABC123', ownership: 'CONTRACTED', provider_tax_id: '900123456', provider_name: 'Transportes Sur' });
+    post.flush({ data: vehicleDto() });
+
+    repo.update(ORG, 'veh-1', { ownership: 'OWN', providerTaxId: null, providerName: null }).subscribe();
+    const patch = http.expectOne(`${VEHICLES_ORG_URL}/vehicles/veh-1`);
+    expect(patch.request.method).toBe('PATCH');
+    expect(patch.request.body).toEqual({ ownership: 'OWN', provider_tax_id: null, provider_name: null });
+    patch.flush({ data: vehicleDto() });
+  });
+
+  it('create: un 422 del proveedor conserva su código estable', () => {
+    let code = '';
+    repo.create(ORG, { plate: 'ABC123', ownership: 'OWN', providerTaxId: '1' }).subscribe({ error: (e: unknown) => (code = toAppError(e).code) });
+
+    http.expectOne(`${VEHICLES_ORG_URL}/vehicles`).flush({ error: { code: 'PROVIDER_REQUIRES_THIRD_PARTY_OWNERSHIP', details: [{ field: 'ownership' }] } }, { status: 422, statusText: 'x' });
+
+    expect(code).toBe('PROVIDER_REQUIRES_THIRD_PARTY_OWNERSHIP');
+  });
+
+  it('providers: GET con periodo, include_emissions y paginación; sin periodo no envía from ni to', () => {
+    let kg: number | null = -1;
+    repo.providers(ORG, { page: 2, pageSize: 10 }, { period: { from: '2026-01-01', to: '2026-12-31' }, includeEmissions: true }).subscribe((p) => (kg = p.items[0].kgCo2));
+
+    const req = http.expectOne((r) => r.url === `${VEHICLES_ORG_URL}/vehicles/providers`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('from')).toBe('2026-01-01');
+    expect(req.request.params.get('to')).toBe('2026-12-31');
+    expect(req.request.params.get('include_emissions')).toBe('true');
+    expect(req.request.params.get('page')).toBe('2');
+    expect(req.request.params.get('page_size')).toBe('10');
+    req.flush(pagedBody([{ provider_tax_id: '9', provider_tax_id_normalized: '9', provider_name: 'A', vehicles: 1, active_vehicles: 1, provider_status: 'UNKNOWN_PROVIDER', kg_co2: 10.5, trips: 2 }], 11, 10, 2));
+    expect(kg).toBe(10.5);
+
+    repo.providers(ORG, { page: 1, pageSize: 10 }, { period: null, includeEmissions: false }).subscribe();
+    const open = http.expectOne((r) => r.url === `${VEHICLES_ORG_URL}/vehicles/providers`);
+    expect(open.request.params.has('from')).toBeFalse();
+    expect(open.request.params.has('to')).toBeFalse();
+    expect(open.request.params.has('include_emissions')).toBeFalse();
+    open.flush(pagedBody([]));
   });
 
   it('get: detalle con historial y archivos', () => {

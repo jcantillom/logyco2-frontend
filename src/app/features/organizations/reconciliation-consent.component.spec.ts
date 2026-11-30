@@ -47,6 +47,23 @@ describe('ReconciliationConsentComponent: autorizaciones de conciliación', () =
 
   afterEach(() => http?.match(() => true));
 
+  it('«Ver consolidado» solo se ofrece cuando ambas empresas comparten resultados y pide abrir ese vínculo', () => {
+    render([activeLinkDto(true), activeLinkDto(false, { relationship_id: 'rel-2', counterpart: { id: 'org-c', name: 'Otra' } })]);
+    const opened: string[] = [];
+
+    fixture.componentInstance.consolidate.subscribe((id) => opened.push(id));
+    expect(qa('[data-testid="recon-consolidate"]').length).toBe(1);
+
+    q('[data-testid="recon-consolidate"]')!.click();
+    expect(opened).toEqual([REL_ID]);
+  });
+
+  it('sin indicators:read no ofrece «Ver consolidado»', () => {
+    render([activeLinkDto(true)], ['ORG_OPERATOR']);
+
+    expect(q('[data-testid="recon-consolidate"]')).toBeNull();
+  });
+
   it('explica que vincularse no comparte nada, que la otra empresa nunca ve el Excel y que se puede revocar', () => {
     render([reconciliationLinkDto()]);
 

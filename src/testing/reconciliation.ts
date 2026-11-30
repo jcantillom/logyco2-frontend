@@ -1,4 +1,4 @@
-import { OwnDeclarationDto, ReconciliationLinkDto, SharedCandidateDto, SharedOperationDto } from '../app/infrastructure/dto/reconciliation.dto';
+import { CompanyFigureDto, ConsolidatedOperationDto, ConsolidationDto, OwnDeclarationDto, ReconciliationLinkDto, SharedCandidateDto, SharedOperationDto } from '../app/infrastructure/dto/reconciliation.dto';
 import { ORG_ENVIA } from './builders';
 
 /** URL base de la conciliación de la empresa de pruebas (sin ruta ni query). */
@@ -114,3 +114,81 @@ export const candidatesBody = (items: readonly SharedCandidateDto[], total = ite
 
   return { data: items, meta: { pagination: { page, page_size: pageSize, total, total_pages: totalPages, has_next: page < totalPages, has_previous: page > 1 } } };
 };
+
+/** Id de la otra empresa de los consolidados de prueba (la propia es `ORG_ENVIA`). */
+export const ORG_B_ID = 'org-b';
+
+/** Una operación del consolidado: la declaración propia con su fila y la de la otra empresa solo con lado, nombre y kg (los identificadores llegan `null`). */
+export const consolidatedOperationDto = (overrides: Partial<ConsolidatedOperationDto> = {}): ConsolidatedOperationDto => ({
+  operation_id: 'op-1',
+  candidate_id: 'cand-1',
+  trip_date: '2026-10-14',
+  state: 'CONFIRMED',
+  single_declaration: false,
+  kg_co2: 300,
+  selected_side: null,
+  declarations: [
+    { side: 'A', organization_name: 'ENVIA', mine: true, trip_id: 'trip-own-1', import_file_id: 'imp-1', row_number: 14, kg_co2: 300 },
+    { side: 'B', organization_name: 'Transportadora B', mine: false, trip_id: null, import_file_id: null, row_number: null, kg_co2: 300 },
+  ],
+  ...overrides,
+});
+
+const figure = (organizationId: string, name: string, trips: number, kg: number): CompanyFigureDto => ({ organization_id: organizationId, name, trips, kg_co2: kg });
+
+/**
+ * Un consolidado vigente y completo: 1.000,5 kg propios + 400 de la otra empresa + 500 de operaciones compartidas = 1.900,5, con las mismas cifras
+ * por mes y por combustible. Nada pendiente ni excluido.
+ */
+export const consolidationDto = (overrides: Partial<ConsolidationDto> = {}): ConsolidationDto => ({
+  scope: {
+    organizations: [{ id: ORG_ENVIA.id, name: 'ENVIA' }, { id: ORG_B_ID, name: 'Transportadora B' }],
+    period_from: null,
+    period_to: null,
+    emission_type: 'CO2',
+    method: 'UNA_CONTRIBUCION_POR_OPERACION_FISICA',
+    link_status: 'ACTIVE',
+  },
+  totals: { kg_co2: 1900.5, independent_kg_co2: 1400.5, operations_kg_co2: 500, operations_counted: 2, partial: false },
+  independent: [figure(ORG_ENVIA.id, 'ENVIA', 10, 1000.5), figure(ORG_B_ID, 'Transportadora B', 4, 400)],
+  operations: [
+    consolidatedOperationDto(),
+    consolidatedOperationDto({
+      operation_id: 'op-2',
+      candidate_id: 'cand-2',
+      trip_date: '2026-10-20',
+      state: 'CONFLICT_RESOLVED',
+      kg_co2: 200,
+      selected_side: 'B',
+      declarations: [
+        { side: 'A', organization_name: 'ENVIA', mine: true, trip_id: 'trip-own-2', import_file_id: 'imp-1', row_number: 15, kg_co2: 210 },
+        { side: 'B', organization_name: 'Transportadora B', mine: false, trip_id: null, import_file_id: null, row_number: null, kg_co2: 200 },
+      ],
+    }),
+  ],
+  operations_by_state: { confirmed: 1, conflict_resolved: 1, conflict_pending: 0, possible_pending: 0, distinct: 0 },
+  coverage: { basis: 'NUMERO_DE_OPERACIONES', reconciled: 2, unresolved: 0, pct: 100, note: 'La cobertura cuenta operaciones; no es el porcentaje de emisiones cubiertas.' },
+  excluded: {
+    possible_pending: [],
+    possible_pending_pairs: 0,
+    conflicts_without_selection: [],
+    conflicts_without_selection_operations: 0,
+    operations_without_inventory_declaration: 0,
+    pairs_with_missing_side: 0,
+    operations_single_declaration: 0,
+  },
+  by_month: [{ month: '2026-09', kg_co2: 900.5 }, { month: '2026-10', kg_co2: 1000 }],
+  by_fuel: [{ fuel_type: 'DIESEL', kg_co2: 1500.5 }, { fuel_type: 'GASOLINE', kg_co2: 400 }],
+  ...overrides,
+});
+
+/** Lo excluido o pendiente de un consolidado parcial: cada empresa por separado. */
+export const partialExcludedDto = (): NonNullable<ConsolidationDto['excluded']> => ({
+  possible_pending: [figure(ORG_ENVIA.id, 'ENVIA', 3, 120), figure(ORG_B_ID, 'Transportadora B', 3, 150)],
+  possible_pending_pairs: 3,
+  conflicts_without_selection: [figure(ORG_ENVIA.id, 'ENVIA', 1, 80), figure(ORG_B_ID, 'Transportadora B', 1, 95)],
+  conflicts_without_selection_operations: 1,
+  operations_without_inventory_declaration: 2,
+  pairs_with_missing_side: 1,
+  operations_single_declaration: 1,
+});

@@ -1,7 +1,9 @@
 import { Observable } from 'rxjs';
 import { Page, PageRequest } from '../models/pagination';
+import { PeriodRange } from '../models/period';
 import {
   ConsentChange,
+  Consolidation,
   ReconciliationLink,
   RescanResult,
   SelectionResult,
@@ -25,4 +27,6 @@ export abstract class ReconciliationRepository {
   abstract decide(organizationId: string, candidateIds: readonly string[], decision: SharedDecision): Observable<SharedDecisionResult>;
   /** Elige la declaración vigente de una operación en conflicto (`A`/`B` del par canónico); solo se aplica con acuerdo de ambas empresas. */
   abstract select(organizationId: string, operationIds: readonly string[], selection: Side): Observable<SelectionResult>;
+  /** Consolidado físico del vínculo (`indicators:read`): una contribución por operación física. Sin periodo = todo el historial. Exige que ambas empresas compartan resultados (403 `CONSENT_REQUIRED`). */
+  abstract consolidation(organizationId: string, relationshipId: string, period: PeriodRange | null): Observable<Consolidation>;
 }

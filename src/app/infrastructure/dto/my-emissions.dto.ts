@@ -1,3 +1,5 @@
+import { ScopeBreakdownDto } from './scope.dto';
+
 export interface IntensityIndicatorDto {
   readonly value: number | null;
   readonly unit: string;
@@ -48,6 +50,7 @@ export interface IntensityDto {
     readonly delta_pct: number | null;
     readonly previous_qualifying_trips_pct?: number | null;
   };
+  readonly by_scope?: ScopeBreakdownDto;
 }
 
 export interface AppliedFactorDto {

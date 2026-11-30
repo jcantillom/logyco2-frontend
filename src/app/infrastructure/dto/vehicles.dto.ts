@@ -15,6 +15,10 @@ export interface VehicleDto {
   readonly technology_original?: string | null;
   readonly capacity_tons: number | null;
   readonly ownership: string;
+  readonly ghg_scope?: string;
+  readonly provider_tax_id?: string | null;
+  readonly provider_name?: string | null;
+  readonly provider_status?: string | null;
   readonly status: string;
   readonly source: string;
   readonly created_at: string;
@@ -54,9 +58,23 @@ export interface VehicleCreateDto {
   readonly technology?: string;
   readonly capacity_tons?: number;
   readonly ownership?: string;
+  readonly provider_tax_id?: string | null;
+  readonly provider_name?: string | null;
 }
 
 export interface VehiclePatchDto extends Partial<Omit<VehicleCreateDto, 'plate' | 'country'>> {
   readonly status?: string;
   readonly confirm_structural?: boolean;
+}
+
+/** Ítem de `GET /vehicles/providers`; `kg_co2` y `trips` son `null` salvo con `include_emissions=true`. */
+export interface VehicleProviderDto {
+  readonly provider_tax_id: string | null;
+  readonly provider_tax_id_normalized: string | null;
+  readonly provider_name: string | null;
+  readonly vehicles: number;
+  readonly active_vehicles: number;
+  readonly provider_status: string;
+  readonly kg_co2: number | null;
+  readonly trips: number | null;
 }

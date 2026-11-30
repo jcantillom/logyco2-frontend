@@ -1,9 +1,16 @@
+import { GhgScope } from './ghg-scope';
 import { VehicleEfficiency } from './vehicle-efficiency';
 
 export type VehicleStatus = 'ACTIVE' | 'INACTIVE';
 export type VehicleSource = 'MANUAL' | 'IMPORT';
 /** Propiedad declarada del vehículo; mientras nadie la declare es `UNKNOWN` (nunca se infiere de que la placa aparezca en un archivo). */
 export type VehicleOwnership = 'UNKNOWN' | 'OWN' | 'CONTRACTED' | 'THIRD_PARTY' | 'SUBCONTRACTED';
+
+/**
+ * Reconocimiento del proveedor (transportista) desde la empresa que consulta. De una empresa no vinculada solo llega el estado: nunca su nombre, id ni NIT.
+ * `REGISTERED_NOT_LINKED`: está en la plataforma pero sin vínculo; `EXTERNAL_COUNTERPART`: contraparte externa de la empresa; `UNKNOWN_PROVIDER`: no se reconoce.
+ */
+export type ProviderStatus = 'REGISTERED_LINKED' | 'REGISTERED_NOT_LINKED' | 'EXTERNAL_COUNTERPART' | 'UNKNOWN_PROVIDER';
 
 export interface Vehicle {
   readonly id: string;
@@ -22,6 +29,13 @@ export interface Vehicle {
   readonly technologyOriginal: string | null;
   readonly capacityTons: number | null;
   readonly ownership: VehicleOwnership;
+  /** Alcance GHG derivado de la propiedad por el servidor (no se guarda); `UNCLASSIFIED` mientras la propiedad no se declare. */
+  readonly ghgScope: GhgScope;
+  /** NIT del proveedor tal como se registró y su nombre; solo con propiedad de transportista. */
+  readonly providerTaxId: string | null;
+  readonly providerName: string | null;
+  /** `null` sin proveedor y en la consola de plataforma (no hay una empresa «desde la cual» reconocerlo). */
+  readonly providerStatus: ProviderStatus | null;
   readonly status: VehicleStatus;
   readonly source: VehicleSource;
   readonly createdAt: string;
@@ -58,6 +72,8 @@ export interface VehicleFilter {
   readonly status?: VehicleStatus;
   readonly configuration?: string;
   readonly fuel?: string;
+  /** Solo en el inventario de la empresa (`?ownership=`); la consola de plataforma no lo envía. */
+  readonly ownership?: VehicleOwnership;
 }
 
 export interface NewVehicle {
@@ -71,6 +87,8 @@ export interface NewVehicle {
   readonly technology?: string;
   readonly capacityTons?: number;
   readonly ownership?: VehicleOwnership;
+  readonly providerTaxId?: string;
+  readonly providerName?: string;
 }
 
 /** Cambios editables; cambiar configuración o tipo exige `confirmStructural`. */
@@ -82,6 +100,9 @@ export interface VehicleChanges {
   readonly technology?: string;
   readonly capacityTons?: number;
   readonly ownership?: VehicleOwnership;
+  /** `null` explícito limpia el dato en el servidor; ausente lo conserva. */
+  readonly providerTaxId?: string | null;
+  readonly providerName?: string | null;
   readonly status?: VehicleStatus;
   readonly confirmStructural?: boolean;
 }

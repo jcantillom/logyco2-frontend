@@ -1,3 +1,4 @@
+import { ScopeBreakdown } from './ghg-scope';
 import { PeriodRange } from './period';
 
 /** «Análisis de emisiones»: de dónde provienen las emisiones y qué las impulsa. Todo en kg de CO₂ (TTW, no CO₂e). Un valor sin dato es `null`, nunca 0. */
@@ -194,6 +195,8 @@ export interface EmissionsAnalysis {
   readonly quality: AnalysisDataQuality;
   readonly findings: readonly AnalysisFinding[];
   readonly methodology: AnalysisMethodology;
+  /** Reparto por alcance GHG del periodo y los filtros pedidos (sin comparación); `null` si el servidor no lo envía. */
+  readonly byScope?: ScopeBreakdown | null;
 }
 
 export interface AnalysisFuelOption {

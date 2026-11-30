@@ -1,4 +1,5 @@
 import { AnalysisFinding, AnalysisOptions, AnalysisRest, AnalysisRow, CompareMode, ContributorDimension, EmissionsAnalysis, FindingSeverity, MonthPoint } from '../../domain/models/emissions-analysis';
+import { toScopeBreakdown } from './scope.mappers';
 import { AnalysisDto, AnalysisOptionsDto, AnalysisRestDto, AnalysisRowDto, Dec, DecOrNull, MonthPointDto } from '../dto/emissions-analysis.dto';
 
 /** Número del servidor: acepta número o cadena decimal; lo que no es un número finito es `null` (sin dato), nunca 0. */
@@ -127,6 +128,7 @@ export function toEmissionsAnalysis(dto: AnalysisDto): EmissionsAnalysis {
       unit: dto.methodology?.unit ?? 'kg CO₂',
       factorSources: (dto.methodology?.factor_sources ?? []).map((s) => ({ fuelCode: s.fuel_code, sourceName: s.source_name, sourceDocument: s.source_document ?? null, referenceYear: num(s.reference_year), trips: n0(s.trips), kgCo2: n0(s.kg_co2) })),
     },
+    byScope: toScopeBreakdown(dto.by_scope),
   };
 }
 

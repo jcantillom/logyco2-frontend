@@ -260,6 +260,9 @@ export interface VehicleCandidateDto {
     readonly vehicle_type: string | null;
     readonly technology?: string | null;
     readonly capacity_tons?: number | null;
+    readonly ownership?: string | null;
+    readonly provider_tax_id?: string | null;
+    readonly provider_name?: string | null;
   };
   readonly fuel_label?: string | null;
   readonly changes?: readonly { readonly field: string; readonly label: string; readonly before: unknown; readonly after: unknown }[];

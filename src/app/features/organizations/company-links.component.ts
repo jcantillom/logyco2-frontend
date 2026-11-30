@@ -25,12 +25,14 @@ import { hueOf, initialsOf } from '../../shared/ui/avatar';
 import { CloseOnBackdropDirective } from '../../shared/ui/close-on-backdrop.directive';
 import { PaginationComponent } from '../../shared/ui/pagination.component';
 import { ResourceStateComponent } from '../../shared/ui/resource-state.component';
+import { ConsolidationFacade } from './consolidation.facade';
+import { LinkedConsolidationComponent } from './consolidation.component';
 import { LinksFacade } from './links.facade';
 import { ReconciliationConsentComponent } from './reconciliation-consent.component';
 import { SharedOperationsComponent } from './shared-operations.component';
 import { SharedOperationsFacade } from './shared-operations.facade';
 
-type Sub = 'linked' | 'requests' | 'external' | 'shared';
+type Sub = 'linked' | 'requests' | 'external' | 'shared' | 'consolidated';
 type Mode = 'registered' | 'external';
 
 export const TYPE_LABELS: Readonly<Record<string, string>> = {
@@ -70,7 +72,7 @@ export function roleText(type: string, role: OurRole): string {
 /** Pestaña «Empresas vinculadas»: vínculos con empresas registradas (con aceptación de la otra) y contrapartes externas. */
 @Component({
   selector: 'app-company-links',
-  imports: [CloseOnBackdropDirective, DatePipe, NgTemplateOutlet, ReactiveFormsModule, PaginationComponent, ReconciliationConsentComponent, ResourceStateComponent, SharedOperationsComponent],
+  imports: [CloseOnBackdropDirective, DatePipe, LinkedConsolidationComponent, NgTemplateOutlet, ReactiveFormsModule, PaginationComponent, ReconciliationConsentComponent, ResourceStateComponent, SharedOperationsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     `
@@ -180,6 +182,7 @@ export function roleText(type: string, role: OurRole): string {
         <button type="button" class="sub" role="tab" data-testid="sub-linked" [attr.aria-selected]="sub() === 'linked'" (click)="go('linked')">Vinculadas</button>
         <button type="button" class="sub" role="tab" data-testid="sub-requests" [attr.aria-selected]="sub() === 'requests'" (click)="go('requests')">Solicitudes @if ((facade.summary.data()?.pendingReceived ?? 0) > 0) { <i>{{ facade.summary.data()?.pendingReceived }}</i> }</button>
         <button type="button" class="sub" role="tab" data-testid="sub-external" [attr.aria-selected]="sub() === 'external'" (click)="go('external')">Contrapartes externas</button>
+        @if (canConsolidate()) { <button type="button" class="sub" role="tab" data-testid="sub-consolidated" [attr.aria-selected]="sub() === 'consolidated'" (click)="go('consolidated')">Consolidado</button> }
         @if (sharedVisible()) {
           <button type="button" class="sub" role="tab" data-testid="sub-shared" [attr.aria-selected]="sub() === 'shared'" (click)="go('shared')">Operaciones compartidas @if (sharedTotal() > 0) { <i data-testid="shared-count">{{ sharedTotal() }}</i> }</button>
         }
@@ -189,7 +192,7 @@ export function roleText(type: string, role: OurRole): string {
         @case ('linked') {
           <div class="bar"><input class="input" type="search" placeholder="Buscar empresa vinculada" aria-label="Buscar empresa vinculada" data-testid="link-search" [value]="facade.search()" (input)="onSearch($event)" /></div>
           <ng-container [ngTemplateOutlet]="linksTable" />
-          <app-reconciliation-consent />
+          <app-reconciliation-consent (consolidate)="openConsolidation($event)" />
         }
         @case ('requests') {
           <div class="bar">
@@ -201,6 +204,9 @@ export function roleText(type: string, role: OurRole): string {
         }
         @case ('shared') {
           <app-shared-operations />
+        }
+        @case ('consolidated') {
+          <app-linked-consolidation (navigate)="go($event)" />
         }
         @case ('external') {
           <div class="bar">
@@ -447,6 +453,9 @@ export class CompanyLinksComponent {
   protected readonly canManage = computed(() => this.access.can('relationships:manage'));
   protected readonly sub = signal<Sub>('linked');
   private readonly sharedFacade = inject(SharedOperationsFacade);
+  private readonly consolidationFacade = inject(ConsolidationFacade);
+  /** El consolidado pide el mismo permiso que el endpoint (`indicators:read`). */
+  protected readonly canConsolidate = computed(() => this.access.can('indicators:read'));
   /** Decidir operaciones compartidas pide el mismo permiso que los endpoints (`imports:create`). */
   private readonly canDecideShared = computed(() => this.access.can('imports:create'));
   protected readonly sharedTotal = computed(() => this.sharedFacade.list.data()?.total ?? 0);
@@ -479,6 +488,13 @@ export class CompanyLinksComponent {
     if (wanted === 'solicitudes') this.sub.set('requests');
     else if (wanted === 'externas') this.sub.set('external');
     else if (wanted === 'compartidas' && this.canDecideShared()) this.sub.set('shared');
+    else if (wanted === 'consolidado' && this.canConsolidate()) {
+      this.sub.set('consolidated');
+
+      const relationship = params.get('relationship');
+
+      if (relationship) this.consolidationFacade.relationshipId.set(relationship);
+    }
 
     // Una visita nueva empieza sin pares marcados de una visita anterior.
     this.sharedFacade.clearSelection();
@@ -494,14 +510,20 @@ export class CompanyLinksComponent {
 
   // ------------------------------------------------------------------ navegación y listas
 
+  /** Desde un vínculo de «Vinculadas» que ya comparte resultados: abre su consolidado. */
+  protected openConsolidation(relationshipId: string): void {
+    this.consolidationFacade.relationshipId.set(relationshipId);
+    this.go('consolidated');
+  }
+
   protected go(sub: Sub, view?: 'received' | 'sent' | 'history'): void {
     this.sub.set(sub);
     this.load(view);
   }
 
   private load(view?: 'received' | 'sent' | 'history'): void {
-    // Las operaciones compartidas tienen su propia lista y fachada: no hay nada de vínculos que pedir.
-    if (this.sub() === 'shared') return;
+    // Las operaciones compartidas y el consolidado tienen su propia lista y fachada: no hay nada de vínculos que pedir.
+    if (this.sub() === 'shared' || this.sub() === 'consolidated') return;
 
     if (this.sub() === 'external') {
       this.facade.loadExternal({ search: '', page: 1 });

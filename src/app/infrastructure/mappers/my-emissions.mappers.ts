@@ -1,4 +1,5 @@
 import { AppliedFactor, AppliedFactors, DistanceBasis, IntensityIndicator, IntensityReport } from '../../domain/models/my-emissions';
+import { toScopeBreakdown } from './scope.mappers';
 import { AppliedFactorDto, AppliedFactorsDto, IntensityDto, IntensityIndicatorDto } from '../dto/my-emissions.dto';
 
 /** `DECLARED` / `COMPUTED` tal cual; cualquier otro valor (o su ausencia, en respuestas anteriores) queda sin clasificar. */
@@ -54,6 +55,7 @@ export const toIntensityReport = (dto: IntensityDto): IntensityReport => ({
     deltaPct: dto.comparison?.delta_pct ?? null,
     previousCoveragePct: dto.comparison?.previous_qualifying_trips_pct ?? null,
   },
+  byScope: toScopeBreakdown(dto.by_scope),
 });
 
 const toAppliedFactor = (dto: AppliedFactorDto): AppliedFactor => ({

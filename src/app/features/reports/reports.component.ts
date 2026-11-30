@@ -5,6 +5,8 @@ import { ReportFormat, ReportGroupBy } from '../../domain/models/reports';
 import { ExcelIconComponent } from '../../shared/ui/excel-icon.component';
 import { OrgRequiredComponent } from '../../shared/ui/org-required.component';
 import { formatKgCo2 } from '../../shared/ui/footprint.format';
+import { ScopeBarComponent } from '../../shared/ui/scope/scope-bar.component';
+import { scopeSummary } from '../../shared/ui/scope/scope.view';
 import { FUEL_OPTIONS } from '../vehicles/vehicles.labels';
 import { CountUpComponent } from './count-up.component';
 import { ReportPeriodsTableComponent, pageSizeFor } from './report-periods-table.component';
@@ -34,7 +36,7 @@ type Tab = 'table' | 'chart';
  */
 @Component({
   selector: 'app-reports',
-  imports: [OrgRequiredComponent, ReportsChartComponent, CountUpComponent, ReportPeriodsTableComponent, ExcelIconComponent],
+  imports: [OrgRequiredComponent, ReportsChartComponent, CountUpComponent, ReportPeriodsTableComponent, ExcelIconComponent, ScopeBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:click)': 'onDocumentClick($event)', '(keydown.escape)': 'closePopovers()' },
   styles: [
@@ -74,10 +76,11 @@ type Tab = 'table' | 'chart';
       .chip.warn { background: var(--c-warning-bg); color: var(--c-warning); }
       .alert { margin: 0; padding: 8px 12px; align-items: center; }
       .alert .btn { margin-left: auto; }
-      .tot { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 16px; margin: 0; padding: 6px 12px; }
+      .tot { display: grid; grid-template-columns: repeat(var(--tot-cols, 4), minmax(0, 1fr)); gap: 4px 16px; margin: 0; padding: 6px 12px; }
       .tot div { display: grid; min-width: 0; line-height: 1.2; }
       .tot dt { display: flex; align-items: center; gap: 4px; font-size: max(var(--fs-floor, 0rem), 0.72rem); font-weight: 600; color: var(--c-text2); white-space: nowrap; }
       .tot dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.15rem; font-weight: 750; font-variant-numeric: tabular-nums; color: var(--c-head); }
+      .tot dd.sc { overflow: visible; padding-top: 5px; --scope-bar-h: 10px; }
       .tot dd small { font-size: max(var(--fs-floor, 0rem), 0.72rem); font-weight: 500; color: var(--c-text2); }
       .help { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--c-text2); cursor: pointer; }
       .help:hover, .help[aria-expanded='true'] { color: var(--c-primary); }
@@ -224,7 +227,7 @@ type Tab = 'table' | 'chart';
                 <p>{{ emptyText }}</p>
               </section>
             } @else {
-              <dl class="card tot" aria-label="Totales del rango" data-testid="totals">
+              <dl class="card tot" aria-label="Totales del rango" data-testid="totals" [style.--tot-cols]="d.totals.byScope ? 5 : 4">
                 <div data-testid="total-kg"><dt>Emisiones (kg CO₂)</dt><dd><app-count-up [value]="d.totals.kgCo2" [format]="kg" /></dd></div>
                 <div data-testid="total-t"><dt>Emisiones (t CO₂)</dt><dd><app-count-up [value]="d.totals.tCo2" [format]="tonnes" /></dd></div>
                 <div data-testid="total-trips"><dt>Viajes que suman</dt><dd><app-count-up [value]="d.totals.trips" [format]="count" /></dd></div>
@@ -234,6 +237,12 @@ type Tab = 'table' | 'chart';
                   </dt>
                   <dd>{{ coverageValue() }} <small>{{ coverageCaption() }}</small></dd>
                 </div>
+                @if (d.totals.byScope; as sc) {
+                  <div data-testid="total-scope">
+                    <dt>Alcance</dt>
+                    <dd class="sc" [attr.title]="scopeTitle()"><app-scope-bar [scope]="sc" /><span class="sr-only">{{ scopeTitle() }}</span></dd>
+                  </div>
+                }
                 @if (coverageOpen()) {
                   <p class="tip" id="rp-coverage" role="note" data-testid="coverage-help">{{ coverageHelp }} {{ coverageExtra() }}</p>
                 }
@@ -311,6 +320,12 @@ export class ReportsComponent {
     const chosen = this.facade.importFileId();
 
     return chosen && !files.some((f) => f.id === chosen) ? [{ id: chosen, fileName: 'Archivo seleccionado' }, ...files] : files;
+  });
+  /** Reparto por alcance del rango en palabras (título y lectura de pantalla de la barra de totales). */
+  protected readonly scopeTitle = computed(() => {
+    const b = this.data()?.totals.byScope;
+
+    return b ? `Alcance GHG: ${scopeSummary(b)}` : '';
   });
   protected readonly coverageValue = computed(() => {
     const pct = this.data()?.totals.coverage.coveragePct ?? null;

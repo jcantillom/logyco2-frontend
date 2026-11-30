@@ -114,3 +114,70 @@ export interface SelectResultDto {
   readonly unchanged: number;
   readonly effective: number;
 }
+
+export interface CompanyFigureDto {
+  readonly organization_id: string;
+  readonly name: string;
+  readonly trips: number;
+  readonly kg_co2: number;
+}
+
+export interface ConsolidatedDeclarationDto {
+  readonly side: string;
+  readonly organization_name: string;
+  readonly mine: boolean;
+  readonly trip_id: string | null;
+  readonly import_file_id: string | null;
+  readonly row_number: number | null;
+  readonly kg_co2: number;
+}
+
+export interface ConsolidatedOperationDto {
+  readonly operation_id: string;
+  readonly candidate_id: string;
+  readonly trip_date: string;
+  readonly state: string;
+  readonly single_declaration?: boolean;
+  readonly kg_co2: number;
+  readonly selected_side: string | null;
+  readonly declarations: readonly ConsolidatedDeclarationDto[];
+}
+
+export interface ConsolidationDto {
+  readonly scope: {
+    readonly organizations: readonly { readonly id: string; readonly name: string }[];
+    readonly period_from: string | null;
+    readonly period_to: string | null;
+    readonly emission_type: string;
+    readonly method: string;
+    readonly link_status: string;
+  };
+  readonly totals: {
+    readonly kg_co2: number;
+    readonly independent_kg_co2: number;
+    readonly operations_kg_co2: number;
+    readonly operations_counted: number;
+    readonly partial: boolean;
+  };
+  readonly independent: readonly CompanyFigureDto[];
+  readonly operations: readonly ConsolidatedOperationDto[];
+  readonly operations_by_state: {
+    readonly confirmed: number;
+    readonly conflict_resolved: number;
+    readonly conflict_pending: number;
+    readonly possible_pending: number;
+    readonly distinct: number;
+  };
+  readonly coverage: { readonly basis?: string; readonly reconciled: number; readonly unresolved: number; readonly pct: number | null; readonly note?: string };
+  readonly excluded: {
+    readonly possible_pending: readonly CompanyFigureDto[];
+    readonly possible_pending_pairs: number;
+    readonly conflicts_without_selection: readonly CompanyFigureDto[];
+    readonly conflicts_without_selection_operations: number;
+    readonly operations_without_inventory_declaration: number;
+    readonly pairs_with_missing_side: number;
+    readonly operations_single_declaration: number;
+  } | null;
+  readonly by_month: readonly { readonly month: string; readonly kg_co2: number }[];
+  readonly by_fuel: readonly { readonly fuel_type: string; readonly kg_co2: number }[];
+}

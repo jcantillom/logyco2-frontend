@@ -11,13 +11,15 @@ import { FiguresSectionComponent } from './figures-section.component';
 import { MethodologySectionComponent } from './methodology-section.component';
 import { MyEmissionsFacade } from './my-emissions.facade';
 import { PeriodFilterComponent } from './period-filter.component';
+import { ScopeSectionComponent } from './scope-section.component';
 import { BREAKDOWN_ROWS_SHORT, BREAKDOWN_ROWS_TALL, FACTORS_PAGE_SIZE, FACTORS_PAGE_SIZE_SHORT, FACTORS_PAGE_SIZE_TALL, SHORT_VIEWPORT_PX, TALL_VIEWPORT_PX, TOP_BREAKDOWN_ROWS } from './my-emissions.constants';
 import { compactPeriodText } from './my-emissions.view';
 
-export type EmissionsTab = 'figures' | 'factors' | 'method' | 'quality';
+export type EmissionsTab = 'figures' | 'scope' | 'factors' | 'method' | 'quality';
 
 const TABS: readonly (TabItem & { readonly id: EmissionsTab; readonly needsTrips: boolean })[] = [
   { id: 'figures', label: 'Cifras', needsTrips: false },
+  { id: 'scope', label: 'Alcance', needsTrips: true },
   { id: 'factors', label: 'Factores aplicados', needsTrips: true },
   { id: 'method', label: 'Metodología', needsTrips: false },
   { id: 'quality', label: 'Calidad del dato', needsTrips: false },
@@ -25,13 +27,13 @@ const TABS: readonly (TabItem & { readonly id: EmissionsTab; readonly needsTrips
 
 /**
  * «Mis emisiones»: la vista técnica de los datos vivos de la empresa. La vista cabe en una pantalla SIN scroll (ruta `fit`): un encabezado compacto con el periodo común
- * y una navegación por pestañas (Cifras, Factores aplicados, Metodología y Calidad del dato) que muestra una sección a la vez. Cada sección carga, falla y
+ * y una navegación por pestañas (Cifras, Alcance, Factores aplicados, Metodología y Calidad del dato) que muestra una sección a la vez. Cada sección carga, falla y
  * reintenta por su cuenta. Sin viajes contabilizados se oculta Factores. No repite las series ni las gráficas del Resumen. Contenedor: pide los datos a
  * `MyEmissionsFacade`; las secciones son presentacionales.
  */
 @Component({
   selector: 'app-my-emissions',
-  imports: [OrgRequiredComponent, PageHeroComponent, TabStripComponent, PeriodFilterComponent, FiguresSectionComponent, AppliedFactorsSectionComponent, MethodologySectionComponent, DataQualitySectionComponent, MethodologyDialogComponent],
+  imports: [OrgRequiredComponent, PageHeroComponent, TabStripComponent, PeriodFilterComponent, FiguresSectionComponent, AppliedFactorsSectionComponent, ScopeSectionComponent, MethodologySectionComponent, DataQualitySectionComponent, MethodologyDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:resize)': 'onResize()' },
   styles: [
@@ -92,6 +94,9 @@ const TABS: readonly (TabItem & { readonly id: EmissionsTab; readonly needsTrips
               @case ('figures') {
                 <app-figures-section [topRows]="breakdownRows()" [factors]="facade.factors.data()" (openMethod)="tab.set('method')" [footprint]="facade.footprint.data()" [footprintStatus]="facade.footprint.status()" [footprintError]="facade.footprint.error()" [intensity]="facade.intensity.data()" [intensityStatus]="facade.intensity.status()" [intensityError]="facade.intensity.error()" (retryFootprint)="facade.retry('footprint')" (retryIntensity)="facade.retry('intensity')" />
               }
+              @case ('scope') {
+                <app-scope-section [report]="facade.intensity.data()" [status]="facade.intensity.status()" [error]="facade.intensity.error()" (retry)="facade.retry('intensity')" />
+              }
               @case ('factors') {
                 <app-applied-factors-section [data]="facade.factors.data()" [pageSize]="factorsPageSize()" [status]="facade.factors.status()" [error]="facade.factors.error()" (retry)="facade.retry('factors')" />
               }
@@ -140,7 +145,9 @@ export class MyEmissionsComponent {
 
     return this.facade.footprint.status() === 'ready' && !!f && f.totals.tripsCalculated === 0;
   });
-  protected readonly tabs = computed(() => TABS.filter((t) => !(t.needsTrips && this.noTrips())));
+  /** Con la intensidad ya llegada sin `by_scope` (un servidor que no lo envía) la pestaña «Alcance» no se ofrece: no se inventa un reparto. */
+  protected readonly noScope = computed(() => this.facade.intensity.status() === 'ready' && !this.facade.intensity.data()?.byScope);
+  protected readonly tabs = computed(() => TABS.filter((t) => !(t.needsTrips && this.noTrips()) && !(t.id === 'scope' && this.noScope())));
   /** La pestaña elegida, o Cifras si ya no existe (periodo sin viajes). */
   protected readonly active = computed<EmissionsTab>(() => (this.tabs().some((t) => t.id === this.tab()) ? this.tab() : 'figures'));
 

@@ -12,6 +12,9 @@ export const VEHICLE_LIMITS = {
   /** `model_year` */
   yearMin: 1900,
   yearMax: 9999,
+  /** `provider_tax_id` (texto tal como se registró) y `provider_name`. */
+  providerTaxIdMax: 40,
+  providerNameMax: 200,
   /** `capacity_tons`: mayor que 0, hasta 10 dígitos en total y 3 decimales. */
   capacityDigits: 10,
   capacityDecimals: 3,

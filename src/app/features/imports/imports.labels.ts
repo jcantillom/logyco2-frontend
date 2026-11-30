@@ -139,6 +139,28 @@ export function formatSize(bytes: number): string {
   return `${(value < 10 ? SIZE_SHORT : SIZE_WHOLE).format(value)} ${SIZE_UNITS[unit]}`;
 }
 
+/** Conflictos de propiedad y proveedor (el servidor no propone ninguno de los dos valores): se dice qué hacer. Otro campo usa la frase genérica. */
+const OWNERSHIP_CONFLICTS: Readonly<Record<string, string>> = {
+  ownership: 'El archivo trae propiedades distintas para esta placa; no se propone ninguna. Declárala en Mis vehículos.',
+  provider_tax_id: 'El archivo trae NIT de proveedor distintos para esta placa; no se propone ninguno. Decláralo en Mis vehículos.',
+  provider_name: 'El archivo trae nombres de proveedor distintos para esta placa; no se propone ninguno. Decláralo en Mis vehículos.',
+};
+
+export const conflictText = (conflict: { readonly field: string; readonly label: string }): string =>
+  OWNERSHIP_CONFLICTS[conflict.field] ?? `El archivo trae valores distintos para ${conflict.label}. Revisa este vehículo para mantener limpio tu inventario; tus viajes se calculan igual con los datos de cada fila.`;
+
+/** Regla de la carga: completa lo que falta, nunca pisa lo ya declarado. */
+export const COMPLETES_ONLY_NOTE = 'Esta carga solo completa los datos sin declarar; no cambia lo que ya declaraste. Para corregirlo, edita el vehículo en Mis vehículos.';
+
+/** Explicación en lenguaje llano de los avisos de propiedad y proveedor (no frenan el cálculo: no son «por resolver»). */
+const ISSUE_HINTS: Readonly<Record<string, string>> = {
+  UNKNOWN_OWNERSHIP: 'No reconocimos el valor de propiedad: el vehículo queda sin declarar y sus viajes, sin clasificar por alcance. Usa Propio, Contratado, Tercero o Subcontratado. Los viajes se calculan igual.',
+  PROVIDER_WITHOUT_OWNERSHIP: 'El proveedor solo se guarda si la propiedad es contratado, tercero o subcontratado; en esta fila no se guardó. Los viajes se calculan igual.',
+  INVALID_PROVIDER_TAX_ID: 'El NIT no tiene dígitos o letras útiles; no se guardó. Los viajes se calculan igual.',
+};
+
+export const issueHint = (code: string): string | null => ISSUE_HINTS[code] ?? null;
+
 /** Acción concreta, en lenguaje llano, para cada motivo por el que un viaje queda pendiente; el motivo mismo lo redacta el servidor. */
 const PENDING_ACTIONS: Readonly<Record<string, string>> = {
   DISTANCE_REQUIRED_INTRAMUNICIPAL: 'Declara los km recorridos del viaje (mismo municipio): la plataforma no calcula ni supone una distancia dentro de un municipio.',

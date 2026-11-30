@@ -1,3 +1,4 @@
+import { VehicleOwnership } from './vehicles';
 import { ImportFootprint } from './footprint';
 import { PlaceResolution } from './places';
 export type ImportStatus = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED';
@@ -339,6 +340,11 @@ export interface ProposedVehicle {
   /** Informativas: solo completan un dato que falta y no intervienen en el cálculo. */
   readonly technology: string | null;
   readonly capacityTons: number | null;
+  /** Propiedad que trae el archivo (`propiedad_vehiculo`); `null` si no la trae, es ambigua o no se reconoce (nunca se adivina). Solo completa un vehículo sin declarar. */
+  readonly ownership: VehicleOwnership | null;
+  /** NIT (texto original) y nombre del proveedor que trae el archivo; solo completan un vehículo sin proveedor cuya propiedad lo admite. */
+  readonly providerTaxId: string | null;
+  readonly providerName: string | null;
 }
 
 /** Un campo que cambiaría en un vehículo registrado; la etiqueta viene del servidor. */

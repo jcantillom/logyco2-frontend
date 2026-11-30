@@ -1,3 +1,4 @@
+import { ScopeBreakdownDto } from './scope.dto';
 import { DataOriginShareDto, InventoryCoverageDto, MethodologyRefDto } from './methodology.dto';
 
 export interface FootprintTotalsDto {
@@ -19,6 +20,7 @@ export interface FootprintTotalsDto {
     readonly reference_estimated: { readonly kg_co2: number; readonly trips: number };
     readonly reference_label?: string | null;
   };
+  readonly by_scope?: ScopeBreakdownDto;
 }
 
 export interface FootprintMonthDto {

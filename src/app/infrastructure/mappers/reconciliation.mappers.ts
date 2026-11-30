@@ -1,5 +1,10 @@
 import {
   CandidateStatus,
+  CompanyFigure,
+  Consolidation,
+  ConsolidatedDeclaration,
+  ConsolidatedOperation,
+  ConsolidationExcluded,
   CounterpartDeclaration,
   DataComparison,
   DecidedItem,
@@ -16,6 +21,10 @@ import {
   Side,
 } from '../../domain/models/reconciliation';
 import {
+  CompanyFigureDto,
+  ConsolidatedDeclarationDto,
+  ConsolidatedOperationDto,
+  ConsolidationDto,
   CounterpartDeclarationDto,
   DecideResultDto,
   OwnDeclarationDto,
@@ -144,3 +153,67 @@ export const toDecisionResult = (dto: DecideResultDto): SharedDecisionResult => 
 });
 
 export const toSelectionResult = (dto: SelectResultDto): SelectionResult => ({ updated: dto.updated, unchanged: dto.unchanged, effective: dto.effective });
+
+const toCompanyFigure = (dto: CompanyFigureDto): CompanyFigure => ({ organizationId: dto.organization_id, name: dto.name, trips: dto.trips, kgCo2: dto.kg_co2 });
+
+/** De la otra empresa los identificadores llegan `null` y así se conservan: nada se rellena. */
+const toConsolidatedDeclaration = (dto: ConsolidatedDeclarationDto): ConsolidatedDeclaration => ({
+  side: dto.side === 'B' ? 'B' : 'A',
+  organizationName: dto.organization_name,
+  mine: dto.mine,
+  tripId: dto.trip_id ?? null,
+  importFileId: dto.import_file_id ?? null,
+  rowNumber: dto.row_number ?? null,
+  kgCo2: dto.kg_co2,
+});
+
+const toConsolidatedOperation = (dto: ConsolidatedOperationDto): ConsolidatedOperation => ({
+  operationId: dto.operation_id,
+  tripDate: dto.trip_date,
+  state: dto.state === 'CONFLICT_RESOLVED' ? 'CONFLICT_RESOLVED' : 'CONFIRMED',
+  singleDeclaration: dto.single_declaration ?? false,
+  kgCo2: dto.kg_co2,
+  selectedSide: side(dto.selected_side),
+  declarations: dto.declarations.map(toConsolidatedDeclaration),
+});
+
+const toExcluded = (dto: NonNullable<ConsolidationDto['excluded']>): ConsolidationExcluded => ({
+  possiblePending: dto.possible_pending.map(toCompanyFigure),
+  possiblePendingPairs: dto.possible_pending_pairs,
+  conflictsWithoutSelection: dto.conflicts_without_selection.map(toCompanyFigure),
+  conflictsWithoutSelectionOperations: dto.conflicts_without_selection_operations,
+  operationsWithoutInventoryDeclaration: dto.operations_without_inventory_declaration,
+  pairsWithMissingSide: dto.pairs_with_missing_side,
+  operationsSingleDeclaration: dto.operations_single_declaration,
+});
+
+/** Traduce el consolidado tal como lo entrega el servidor (solo cambia el formato de los nombres): ninguna cifra se calcula aquí. */
+export const toConsolidation = (dto: ConsolidationDto): Consolidation => ({
+  scope: {
+    organizations: dto.scope.organizations.map((org) => ({ id: org.id, name: org.name })),
+    periodFrom: dto.scope.period_from ?? null,
+    periodTo: dto.scope.period_to ?? null,
+    method: 'UNA_CONTRIBUCION_POR_OPERACION_FISICA',
+    linkStatus: dto.scope.link_status === 'ENDED' ? 'ENDED' : 'ACTIVE',
+  },
+  totals: {
+    kgCo2: dto.totals.kg_co2,
+    independentKgCo2: dto.totals.independent_kg_co2,
+    operationsKgCo2: dto.totals.operations_kg_co2,
+    operationsCounted: dto.totals.operations_counted,
+    partial: dto.totals.partial,
+  },
+  independent: dto.independent.map(toCompanyFigure),
+  operations: dto.operations.map(toConsolidatedOperation),
+  operationsByState: {
+    confirmed: dto.operations_by_state.confirmed,
+    conflictResolved: dto.operations_by_state.conflict_resolved,
+    conflictPending: dto.operations_by_state.conflict_pending,
+    possiblePending: dto.operations_by_state.possible_pending,
+    distinct: dto.operations_by_state.distinct,
+  },
+  coverage: { reconciled: dto.coverage.reconciled, unresolved: dto.coverage.unresolved, pct: dto.coverage.pct ?? null },
+  excluded: dto.excluded ? toExcluded(dto.excluded) : null,
+  byMonth: dto.by_month.map((item) => ({ month: item.month, kgCo2: item.kg_co2 })),
+  byFuel: dto.by_fuel.map((item) => ({ fuelType: item.fuel_type, kgCo2: item.kg_co2 })),
+});

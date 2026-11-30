@@ -1,8 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { Page, PageRequest } from '../../domain/models/pagination';
+import { PeriodRange } from '../../domain/models/period';
 import {
   ConsentChange,
+  Consolidation,
   ReconciliationLink,
   RescanResult,
   SelectionResult,
@@ -13,10 +15,10 @@ import {
   SharedDecisionResult,
 } from '../../domain/models/reconciliation';
 import { ReconciliationRepository } from '../../domain/repositories/reconciliation.repositories';
-import { ConsentBodyDto, DecideBodyDto, DecideResultDto, ReconciliationLinkDto, RescanResultDto, SelectBodyDto, SelectResultDto, SharedCandidateDto } from '../dto/reconciliation.dto';
+import { ConsentBodyDto, ConsolidationDto, DecideBodyDto, DecideResultDto, ReconciliationLinkDto, RescanResultDto, SelectBodyDto, SelectResultDto, SharedCandidateDto } from '../dto/reconciliation.dto';
 import { ApiClient } from '../http/api-client';
 import { toPage } from '../mappers/identity.mappers';
-import { toDecisionResult, toReconciliationLink, toRescanResult, toSelectionResult, toSharedCandidate } from '../mappers/reconciliation.mappers';
+import { toConsolidation, toDecisionResult, toReconciliationLink, toRescanResult, toSelectionResult, toSharedCandidate } from '../mappers/reconciliation.mappers';
 
 const base = (organizationId: string): string => `/organizations/${encodeURIComponent(organizationId)}/reconciliation`;
 
@@ -54,5 +56,11 @@ export class HttpReconciliationRepository extends ReconciliationRepository {
     const body: SelectBodyDto = { operation_ids: operationIds, selection };
 
     return this.api.post<SelectResultDto>(`${base(organizationId)}/operations/select`, body).pipe(map(toSelectionResult));
+  }
+
+  consolidation(organizationId: string, relationshipId: string, period: PeriodRange | null): Observable<Consolidation> {
+    return this.api
+      .get<ConsolidationDto>(`${base(organizationId)}/consolidation`, { relationship_id: relationshipId, from: period?.from, to: period?.to })
+      .pipe(map(toConsolidation));
   }
 }

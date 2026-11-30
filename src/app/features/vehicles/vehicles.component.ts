@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked }
 import { reloadOnContextChange } from '../../core/org/organization-context';
 import { Vehicle, VehicleDetail } from '../../domain/models/vehicles';
 import { PageHeroComponent } from '../../shared/ui/page-hero.component';
+import { TabItem, TabStripComponent } from '../../shared/ui/tabs/tab-strip.component';
 import { EfficiencyEstimationDialogComponent } from './efficiency-estimation-dialog.component';
 import { EfficiencyEstimationFacade } from './efficiency-estimation.facade';
 import { EfficiencyFichaDialogComponent } from './efficiency-ficha-dialog.component';
@@ -10,19 +11,34 @@ import { VehicleDetailComponent } from './vehicle-detail.component';
 import { VehicleEfficiencyDialogComponent } from './vehicle-efficiency-dialog.component';
 import { VehicleFormComponent } from './vehicle-form.component';
 import { VehicleInventoryComponent } from './vehicle-inventory.component';
+import { VehicleProvidersComponent } from './vehicle-providers.component';
 import { VehiclesFacade } from './vehicles.facade';
 
-/** «Mis vehículos»: inventario de la empresa activa, con detalle, registro manual y edición. */
+export type VehiclesTab = 'vehicles' | 'providers';
+
+const TABS: readonly (TabItem & { readonly id: VehiclesTab })[] = [
+  { id: 'vehicles', label: 'Vehículos' },
+  { id: 'providers', label: 'Proveedores' },
+];
+
+/** «Mis vehículos»: inventario de la empresa activa, con detalle, registro manual y edición, y la pestaña «Proveedores» (transportistas declarados en los vehículos). */
 @Component({
   selector: 'app-vehicles',
-  imports: [PageHeroComponent, VehicleInventoryComponent, VehicleDetailComponent, VehicleFormComponent, VehicleEfficiencyDialogComponent, EfficiencyFichaDialogComponent, EfficiencyEstimationDialogComponent],
+  imports: [PageHeroComponent, TabStripComponent, VehicleInventoryComponent, VehicleProvidersComponent, VehicleDetailComponent, VehicleFormComponent, VehicleEfficiencyDialogComponent, EfficiencyFichaDialogComponent, EfficiencyEstimationDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: [':host { display: block; }'],
+  styles: [':host { display: block; } .tab-panel { display: block; margin-top: 12px; }'],
   template: `
     <div class="page">
       <app-page-hero title="Mis vehículos" subtitle="Los vehículos de tu empresa y sus características." [dense]="true" [art]="false" />
 
+      <app-tab-strip [tabs]="tabs" [selected]="tab()" ariaLabel="Secciones de Mis vehículos" idBase="veh" data-testid="vehicles-tabs" (selectedChange)="tab.set($event === 'providers' ? 'providers' : 'vehicles')" />
+      <div id="veh-panel" role="tabpanel" [attr.aria-labelledby]="'veh-tab-' + tab()" class="tab-panel">
+      @if (tab() === 'providers') {
+        <app-vehicle-providers (register)="openForm($event, null)" />
+      } @else {
       <app-vehicle-inventory [source]="facade" (view)="openDetail($event.event, $event.vehicle)" (register)="openForm($event, null)" (efficiency)="openEfficiency($event.event, $event.vehicle)" (ficha)="openFicha($event)" [canEstimate]="estimation.canEstimate()" [estimateOff]="estimation.modeOff()" (estimate)="openEstimation($event)" />
+      }
+      </div>
     </div>
 
     @if (selected(); as vehicle) {
@@ -47,6 +63,8 @@ export class VehiclesComponent {
   protected readonly fichaFacade = inject(EfficiencyFichaFacade);
   protected readonly estimation = inject(EfficiencyEstimationFacade);
 
+  protected readonly tabs = TABS;
+  protected readonly tab = signal<VehiclesTab>('vehicles');
   protected readonly selected = signal<Vehicle | null>(null);
   protected readonly form = signal<{ readonly vehicle: VehicleDetail | null } | null>(null);
   protected readonly efficiency = signal<Vehicle | null>(null);

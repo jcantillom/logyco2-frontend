@@ -2,7 +2,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ORG_ENVIA } from '../../../testing/builders';
 import { provideTestApp } from '../../../testing/providers';
-import { RECONCILIATION_URL, REL_ID, activeLinkDto, candidatesBody, sharedCandidateDtos } from '../../../testing/reconciliation';
+import { RECONCILIATION_URL, REL_ID, activeLinkDto, candidatesBody, consolidationDto, sharedCandidateDtos } from '../../../testing/reconciliation';
 import { ReconciliationRepository } from '../../domain/repositories/reconciliation.repositories';
 
 describe('HttpReconciliationRepository', () => {
@@ -85,5 +85,25 @@ describe('HttpReconciliationRepository', () => {
 
     expect(select.request.body).toEqual({ operation_ids: ['op-1'], selection: 'B' });
     select.flush({ data: { updated: 1, unchanged: 0, effective: 0, operations: [] } });
+  });
+
+  it('GET /reconciliation/consolidation envía relationship_id y, con periodo, from y to; sin periodo no envía fechas', () => {
+    let total = 0;
+
+    repository.consolidation(ORG_ENVIA.id, REL_ID, { from: '2026-01-01', to: '2026-03-31' }).subscribe((c) => (total = c.totals.kgCo2));
+    const dated = http.expectOne((r) => r.url === `${RECONCILIATION_URL}/consolidation`);
+
+    expect(dated.request.method).toBe('GET');
+    expect(dated.request.params.get('relationship_id')).toBe(REL_ID);
+    expect(dated.request.params.get('from')).toBe('2026-01-01');
+    expect(dated.request.params.get('to')).toBe('2026-03-31');
+    dated.flush({ data: consolidationDto() });
+    expect(total).toBe(1900.5);
+
+    repository.consolidation(ORG_ENVIA.id, REL_ID, null).subscribe();
+    const all = http.expectOne((r) => r.url === `${RECONCILIATION_URL}/consolidation`);
+
+    expect(all.request.params.keys()).toEqual(['relationship_id']);
+    all.flush({ data: consolidationDto() });
   });
 });

@@ -42,3 +42,6 @@ Botón «Descargar informe (PDF)» (secundario, ícono de documento) en la fila 
 
 ## 9. Cómo extender
 Cambiar un umbral o el periodo inicial: `my-emissions.constants.ts`. Nueva sección: componente presentacional dentro de `app-me-section` y su recurso en la facade.
+
+## 10. Pestaña «Alcance» (2026-11-30) [V código y pruebas; [?] sin verificar en navegador con sesión]
+Quinta pestaña entre «Cifras» y «Factores aplicados» (`ScopeSectionComponent`, `scope-section.component.ts`): reparto de la huella del periodo por alcance GHG con barra apilada (`app-scope-bar`, globo con kg, viajes y %), tabla accesible (Alcance 1 · flota propia, Alcance 3 · categoría 4 · transporte contratado, Sin clasificar; kg, viajes y participación) y total del servidor. Lee `by_scope` de `GET emissions/intensity` (`IntensityReport.byScope`). Sin `by_scope` en la respuesta la pestaña no se ofrece; sin kg muestra un vacío. Con «Sin clasificar» > 0 muestra un aviso con CTA «Declarar propiedad en Mis vehículos» (`/vehiculos`, solo con `vehicles:read`). Texto fijo: el mismo viaje puede estar en el inventario de otra empresa con otro alcance y no es doble conteo. El informe PDF no lleva alcance (el backend aún no lo agrega). Contrato y límites: [fleet-ownership-scope.md](fleet-ownership-scope.md).

@@ -1,12 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { Page, PageRequest } from '../../domain/models/pagination';
+import { ProvidersQuery, VehicleProvider } from '../../domain/models/vehicle-providers';
 import { NewVehicle, Vehicle, VehicleChanges, VehicleDetail, VehicleFilter, VehicleSummary } from '../../domain/models/vehicles';
 import { PlatformVehiclesRepository, VehiclesRepository } from '../../domain/repositories/vehicles.repositories';
-import { VehicleDetailDto, VehicleDto, VehicleSummaryDto } from '../dto/vehicles.dto';
+import { VehicleDetailDto, VehicleDto, VehicleProviderDto, VehicleSummaryDto } from '../dto/vehicles.dto';
 import { ApiClient } from '../http/api-client';
 import { toPage } from '../mappers/identity.mappers';
-import { toVehicle, toVehicleDetail, toVehicleSummary, vehicleBody, vehiclePatchBody } from '../mappers/vehicles.mappers';
+import { toVehicle, toVehicleDetail, toVehicleProvider, toVehicleSummary, vehicleBody, vehiclePatchBody } from '../mappers/vehicles.mappers';
 
 const base = (organizationId: string): string => `/organizations/${encodeURIComponent(organizationId)}`;
 const platformBase = (organizationId: string): string => `/platform/organizations/${encodeURIComponent(organizationId)}/vehicles`;
@@ -29,6 +30,7 @@ export class HttpVehiclesRepository extends VehiclesRepository {
         status: filter.status,
         configuration: filter.configuration,
         fuel: filter.fuel,
+        ownership: filter.ownership,
       })
       .pipe(map((response) => toPage(response, toVehicle)));
   }
@@ -43,6 +45,18 @@ export class HttpVehiclesRepository extends VehiclesRepository {
 
   update(organizationId: string, vehicleId: string, changes: VehicleChanges): Observable<Vehicle> {
     return this.api.patch<VehicleDto>(`${base(organizationId)}/vehicles/${id(vehicleId)}`, vehiclePatchBody(changes)).pipe(map(toVehicle));
+  }
+
+  providers(organizationId: string, request: PageRequest, query: ProvidersQuery): Observable<Page<VehicleProvider>> {
+    return this.api
+      .getPage<VehicleProviderDto>(`${base(organizationId)}/vehicles/providers`, {
+        from: query.period?.from,
+        to: query.period?.to,
+        include_emissions: query.includeEmissions ? true : undefined,
+        page: request.page,
+        page_size: request.pageSize,
+      })
+      .pipe(map((response) => toPage(response, toVehicleProvider)));
   }
 }
 

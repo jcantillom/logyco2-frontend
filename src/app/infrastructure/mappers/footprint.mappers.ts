@@ -1,6 +1,7 @@
 import { parseGranularity } from '../../domain/models/granularity';
 import { Footprint, FootprintBucket, FootprintMonth, FootprintTotals, ImportFootprint } from '../../domain/models/footprint';
 import { FootprintBucketDto, FootprintDto, FootprintMonthDto, FootprintTotalsDto, ImportFootprintDto } from '../dto/footprint.dto';
+import { toScopeBreakdown } from './scope.mappers';
 import { toDataOriginShare, toInventoryCoverage, toMethodologyRef } from './methodology.mappers';
 
 const toMonth = (dto: FootprintMonthDto): FootprintMonth => ({ month: dto.month, kgCo2: dto.kg_co2, tripsCalculated: dto.trips_calculated ?? 0 });
@@ -28,6 +29,7 @@ const toTotals = (dto: FootprintTotalsDto): FootprintTotals => ({
         referenceLabel: dto.by_origin.reference_label ?? null,
       }
     : null,
+  byScope: toScopeBreakdown(dto.by_scope),
 });
 
 export const toFootprint = (dto: FootprintDto): Footprint => ({

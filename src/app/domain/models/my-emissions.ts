@@ -1,3 +1,4 @@
+import { ScopeBreakdown } from './ghg-scope';
 /**
  * Fuente de la distancia de un viaje: del archivo (`FILE`), declarada en pantalla (`USER`), declarada desde el odómetro (`ODOMETER`), promedio declarado por la empresa (`USER_AVERAGE`, aproximada),
  * calculada por ruta (`ROUTE`, aproximada) y las reservadas `GPS` y `ESTIMATED` (hoy ningún proceso las produce). `source` es abierto: una clave nueva se muestra con su etiqueta.
@@ -97,6 +98,8 @@ export interface IntensityReport {
   readonly byConfiguration: readonly ConfigurationIntensity[];
   readonly distanceSources: readonly DistanceSourceShare[];
   readonly comparison: IntensityComparison;
+  /** Reparto por alcance GHG del periodo; `null` si el servidor no lo envía. */
+  readonly byScope?: ScopeBreakdown | null;
 }
 
 /** Un factor de emisión realmente aplicado por los viajes del periodo (copia guardada en cada viaje, no el vigente hoy). */
