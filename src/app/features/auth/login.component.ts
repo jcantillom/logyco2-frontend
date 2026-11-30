@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthFacade } from '../../core/auth/auth.facade';
 import { LandingPolicy } from '../../core/auth/landing-policy';
 import { SessionStore } from '../../core/auth/session.store';
@@ -31,7 +31,7 @@ const ROUTE = 'M-20 700C110 700 170 600 270 600S400 500 470 440S560 300 600 210S
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, LogoComponent, LogycaLogoComponent, LoginSuccessComponent],
+  imports: [ReactiveFormsModule, RouterLink, LogoComponent, LogycaLogoComponent, LoginSuccessComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     `
@@ -71,6 +71,8 @@ const ROUTE = 'M-20 700C110 700 170 600 270 600S400 500 470 440S560 300 600 210S
       .headline em { font-style: normal; background: linear-gradient(90deg, #fc4c02, #fd9467, #fc4c02); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 6s linear infinite; }
       @keyframes shine { to { background-position: -200% 0; } }
       .desc { margin: 0; color: #dcdddb; font-size: 1.1rem; line-height: 1.6; max-width: 34rem; }
+      .recover { margin: 0; text-align: center; font-size: 0.875rem; }
+      .recover a { color: var(--c-primary); text-decoration: underline; text-underline-offset: 3px; }
       .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; counter-reset: step; }
       .step { counter-increment: step; display: inline-flex; align-items: center; gap: 9px; padding: 9px 18px 9px 10px; border-radius: 999px; font-weight: 600; font-size: 0.96rem; color: #eeeeed;
         background: rgb(72 74 66 / 82%); border: 1px solid rgb(255 255 255 / 14%); backdrop-filter: blur(14px); animation: lit 12s ease-in-out infinite; animation-delay: calc(var(--i) * 3s); }
@@ -266,6 +268,8 @@ const ROUTE = 'M-20 700C110 700 170 600 270 600S400 500 470 440S560 300 600 210S
           <button type="submit" class="btn btn-primary cta" [disabled]="auth.loading()" [attr.aria-busy]="auth.loading()" data-testid="login-submit">
             @if (auth.loading()) { <span class="spinner" aria-hidden="true"></span> Iniciando sesión… } @else { Iniciar sesión <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg> }
           </button>
+
+          <p class="recover"><a routerLink="/recuperar-contrasena" data-testid="password-recovery">¿Olvidaste tu contraseña?</a></p>
 
           <p class="secure">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>

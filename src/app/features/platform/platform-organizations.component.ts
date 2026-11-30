@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, e
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
+import { AppError } from '../../core/errors/app-error';
 import { toAppError } from '../../core/errors/http-error-mapper';
 import { ActionFeedbackService } from '../../core/notifications/action-feedback.service';
 import { ToastService } from '../../core/notifications/toast.service';
@@ -319,6 +320,9 @@ function storedSize(): number {
             </div>
             @if (typesTouched() && selectedTypes().length === 0) { <span class="field-error" data-testid="types-error" role="alert">Selecciona al menos un tipo de empresa.</span> } @else { <span class="hint">Define si es generadora de carga, transportadora o ambas: clasifica su huella de carbono.</span> }
           </fieldset>
+          @if (createError(); as failure) {
+            <div class="alert alert-danger" role="alert" data-testid="create-error"><div><strong>No se pudo crear la empresa.</strong><br />{{ failure.message }}@if (failure.requestId) { <br /><span class="small">Solicitud: <code>{{ failure.requestId }}</code></span> }</div></div>
+          }
         </div>
         <div class="dialog-actions">
           <button type="button" class="btn btn-secondary" (click)="closeCreate()">Cancelar</button>
@@ -360,6 +364,8 @@ export class PlatformOrganizationsComponent {
 
   // ── Alta de empresa ──
   protected readonly saving = signal(false);
+  /** Por qué no se pudo crear la empresa: se queda a la vista dentro del formulario hasta el siguiente intento. */
+  protected readonly createError = signal<AppError | null>(null);
   protected readonly selectedTypes = signal<readonly string[]>([]);
   protected readonly typesTouched = signal(false);
   protected readonly form = inject(FormBuilder).nonNullable.group({
@@ -538,6 +544,7 @@ export class PlatformOrganizationsComponent {
     this.createDialog().nativeElement.showModal();
   }
   protected closeCreate(): void {
+    this.createError.set(null);
     this.createDialog().nativeElement.close();
   }
   protected toggleType(code: string): void {
@@ -553,6 +560,7 @@ export class PlatformOrganizationsComponent {
 
     const value = this.form.getRawValue();
     this.saving.set(true);
+    this.createError.set(null);
     this.feedback.start('Creando empresa…');
     this.onboarding
       .onboardOrganization({
@@ -570,7 +578,9 @@ export class PlatformOrganizationsComponent {
         error: (error: unknown) => {
           this.saving.set(false);
           this.feedback.close();
-          this.toast.error(toAppError(error));
+          const failure = toAppError(error);
+          this.createError.set(failure);
+          this.toast.error(failure);
         },
       });
   }

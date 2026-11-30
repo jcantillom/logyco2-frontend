@@ -47,6 +47,11 @@ export class ApiClient {
     return this.http.post<void>(this.url(path), null);
   }
 
+  /** POST con cuerpo cuya respuesta es 204 (sin sobre `{data, meta}`), p. ej. confirmar un cambio de contraseña. */
+  postNoContent(path: string, body: unknown): Observable<void> {
+    return this.http.post<void>(this.url(path), body);
+  }
+
   put<T>(path: string, body: unknown): Observable<T> {
     return this.http
       .put<ApiResponseDto<T>>(this.url(path), body)

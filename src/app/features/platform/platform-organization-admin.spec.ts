@@ -410,6 +410,22 @@ describe('Consola Super Admin: operaciones sobre empresas', () => {
       expect(el.querySelector('[data-testid="onboarding-result"]')!.textContent).not.toMatch(/#codigo|contraseña temporal/i);
     });
 
+    it('si el servidor rechaza la creación (nombre de una empresa eliminada) el motivo queda VISIBLE dentro del formulario, en español', () => {
+      const { fixture, el } = openAndFill();
+
+      el.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+      http.expectOne(`${API}/onboarding/organizations`).flush(
+        { error: { code: 'ORGANIZATION_DELETED_DUPLICATE', message: 'Existe una empresa ELIMINADA con ese nombre: restáurala en lugar de crear otra', request_id: 'r-1' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+      fixture.detectChanges();
+
+      const shown = el.querySelector('[data-testid="create-error"]')!.textContent!.replace(/\s+/g, ' ');
+      expect(shown).toContain('No se pudo crear la empresa.');
+      expect(shown).toContain('Existe una empresa eliminada con ese nombre');
+      expect(el.querySelector<HTMLButtonElement>('[data-testid="create-submit"]')!.disabled).toBeFalse(); // puede corregir el nombre y reintentar
+    });
+
     it('el tipo de empresa es obligatorio al crear: sin tipo se avisa y no se envía nada; al elegirlo se crea', () => {
       const { fixture, el } = openAndFill();
       el.querySelectorAll<HTMLInputElement>('dialog fieldset input[type="checkbox"]')[0].click(); // quita el tipo elegido por el helper

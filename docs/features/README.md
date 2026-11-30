@@ -4,7 +4,7 @@ Documentación de lectura rápida: cada archivo describe una feature (rutas, com
 
 | Feature | Ruta(s) URL | Propósito (una línea) | Doc |
 |---|---|---|---|
-| auth | `/login`, `/activar`, `/aceptar-invitacion` | Inicio de sesión con transición animada, activación de cuenta con el enlace del correo y aceptación de código de invitación (org o `sa_` superadmin). | [auth.md](auth.md) |
+| auth | `/login`, `/activar`, `/aceptar-invitacion`, `/recuperar-contrasena`, `/restablecer-contrasena` | Inicio de sesión con transición animada, activación de cuenta con el enlace del correo y aceptación de código de invitación (org o `sa_` superadmin) y recuperación de contraseña. | [auth.md](auth.md), [password-recovery.md](password-recovery.md) |
 | dashboard | `/resumen` (`/inicio` redirige) | Bienvenida, acciones pendientes, usuarios de la empresa y precios de combustibles de la organización activa; aviso «Próximamente» para emisiones. | [dashboard.md](dashboard.md) |
 | organizations | `/mi-empresa` (`/organizaciones` y `/organizaciones/:id` redirigen) | «Datos de mi empresa»: datos y contacto editables, actividad, empresas vinculadas (solicitudes y contrapartes externas) y configuración. | [organizations.md](organizations.md) |
 | users | `/usuarios` | «Usuarios y accesos» de la empresa activa: personas, roles, membresías (aprobar/suspender/revocar/eliminar) e incorporación de usuarios por correo. | [users.md](users.md) |

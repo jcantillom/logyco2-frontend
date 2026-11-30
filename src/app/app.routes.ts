@@ -19,6 +19,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/activate-account.component').then((m) => m.ActivateAccountComponent),
   },
   {
+    // Públicas y sin `guestGuard`: quien ya tiene sesión también puede abrirlas (cambiar la contraseña desde el enlace del correo no debe
+    // redirigirlo a otra pantalla ni perder el código del fragmento). Con sesión, «Iniciar sesión» lo lleva a su inicio.
+    path: 'recuperar-contrasena',
+    loadComponent: () => import('./features/auth/forgot-password.component').then((m) => m.ForgotPasswordComponent),
+  },
+  {
+    path: 'restablecer-contrasena',
+    loadComponent: () => import('./features/auth/reset-password.component').then((m) => m.ResetPasswordComponent),
+  },
+  {
     path: 'aceptar-invitacion',
     canActivate: [tokenGuard],
     loadComponent: () =>

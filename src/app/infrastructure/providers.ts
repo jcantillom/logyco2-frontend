@@ -29,6 +29,7 @@ import { PlatformVehiclesRepository, VehiclesRepository } from '../domain/reposi
 import { VehicleEfficiencyRepository } from '../domain/repositories/vehicle-efficiency.repositories';
 import { IntelligenceRepository } from '../domain/repositories/intelligence.repositories';
 import { OnboardingRepository } from '../domain/repositories/onboarding.repositories';
+import { PasswordResetRepository } from '../domain/repositories/password-reset.repositories';
 import {
   InsightsRepository,
   RbacRepository,
@@ -62,6 +63,7 @@ import { HttpPlatformVehiclesRepository, HttpVehiclesRepository } from './reposi
 import { HttpHealthRepository } from './repositories/http-health.repository';
 import { HttpIntelligenceRepository } from './repositories/http-intelligence.repository';
 import { HttpOnboardingRepository } from './repositories/http-onboarding.repository';
+import { HttpPasswordResetRepository } from './repositories/http-password-reset.repository';
 import { SessionRefreshRepository } from '../domain/repositories/session-refresh.repository';
 import {
   HttpAuthRepository,
@@ -87,6 +89,7 @@ export function provideRepositories(): EnvironmentProviders {
     { provide: InvitationsRepository, useClass: HttpInvitationsRepository },
     { provide: MembershipsRepository, useClass: HttpMembershipsRepository },
     { provide: OnboardingRepository, useClass: HttpOnboardingRepository },
+    { provide: PasswordResetRepository, useClass: HttpPasswordResetRepository },
     { provide: OrganizationAdminRepository, useClass: HttpOrganizationAdminRepository },
     { provide: LinksRepository, useClass: HttpLinksRepository },
 

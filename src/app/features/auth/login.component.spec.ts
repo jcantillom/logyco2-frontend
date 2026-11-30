@@ -102,3 +102,16 @@ describe('LoginComponent', () => {
     expect(el().textContent).toContain('Reintenta en 45 s.');
   });
 });
+
+describe('LoginComponent: recuperar contraseña', () => {
+  it('siempre muestra «¿Olvidaste tu contraseña?» y lleva a la pantalla interna de recuperación', () => {
+    TestBed.configureTestingModule({ imports: [LoginComponent], providers: provideTestApp() });
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.detectChanges();
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('[data-testid="password-recovery"]')!;
+
+    expect(link.textContent).toContain('¿Olvidaste tu contraseña?');
+    expect(link.getAttribute('href')).toBe('/recuperar-contrasena');
+    expect(link.target).toBe(''); // misma pestaña: es una pantalla de esta plataforma
+  });
+});

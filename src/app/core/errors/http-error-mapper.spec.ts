@@ -38,6 +38,28 @@ describe('toAppError', () => {
     expect([noData.message, large.message, slow.message].join(' ')).not.toMatch(/too big|timeout|\bNo hay viajes contabilizados\b$/);
   });
 
+  it('recuperar contraseña: cada código nuevo sale en español del catálogo y el 429 conserva su espera', () => {
+    const cases: readonly [number, string, string][] = [
+      [404, 'RESET_CODE_INVALID', 'no es válido'],
+      [410, 'RESET_CODE_EXPIRED', 'venció'],
+      [409, 'RESET_CODE_USED', 'ya se usó'],
+      [422, 'PASSWORD_POLICY_VIOLATION', 'política de seguridad de LOGYCA'],
+      [422, 'PASSWORD_INVALID', 'entre 8 y 128 caracteres'],
+      [503, 'PASSWORD_RESET_DISABLED', 'no está habilitada en este ambiente'],
+    ];
+
+    for (const [status, code, text] of cases) {
+      const error = toAppError(httpError(status, { error: { code, message: 'texto interno' } }));
+
+      expect(error.code).toBe(code);
+      expect(error.message).toContain(text);
+      expect(error.message).not.toContain('interno');
+    }
+
+    const limited = toAppError(httpError(429, { error: { code: 'TOO_MANY_REQUESTS', message: 'x' } }, { 'Retry-After': '120' }));
+    expect([limited.kind, limited.retryAfterSeconds]).toEqual(['rate-limited', 120]);
+  });
+
   it('traduce un código conocido con el mensaje del catálogo, no con el del servidor', () => {
     const error = toAppError(
       httpError(401, { error: { code: 'INVALID_CREDENTIALS', message: 'Mensaje interno del servidor', request_id: 'req-1' } }),

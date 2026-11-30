@@ -28,6 +28,14 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   AUTH_NOT_CONFIGURED: 'La autenticación corporativa no está configurada en el servidor.',
   AUTH_LOGIN_NOT_CONFIGURED: 'El inicio de sesión corporativo no está configurado en el servidor.',
 
+  // Recuperar contraseña
+  RESET_CODE_INVALID: 'El enlace para restablecer la contraseña no es válido o fue reemplazado por uno más reciente. Pide un enlace nuevo.',
+  RESET_CODE_EXPIRED: 'El enlace para restablecer la contraseña venció (dura 30 minutos). Pide un enlace nuevo.',
+  RESET_CODE_USED: 'Este enlace ya se usó para cambiar la contraseña. Si necesitas cambiarla otra vez, pide un enlace nuevo.',
+  PASSWORD_POLICY_VIOLATION: 'La contraseña no cumple la política de seguridad de LOGYCA. Prueba con una más larga y variada: mayúsculas, minúsculas, números y símbolos.',
+  PASSWORD_INVALID: 'La contraseña debe tener entre 8 y 128 caracteres.',
+  PASSWORD_RESET_DISABLED: 'La recuperación de contraseña no está habilitada en este ambiente; contacta al administrador.',
+
   // Empresas y membresías
   ORGANIZATION_ACCESS_DENIED: 'No tienes acceso a esta empresa.',
   ORGANIZATION_INACTIVE: 'La empresa está inactiva.',
@@ -45,6 +53,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
 
   // Perfil y logo de la empresa
   ORGANIZATION_NAME_DUPLICATE: 'Ya existe una empresa con ese nombre.',
+  ORGANIZATION_DELETED_DUPLICATE: 'Existe una empresa eliminada con ese nombre. Restáurala desde la consola de plataforma en lugar de crear otra, o usa otro nombre.',
   ORGANIZATION_DELETED: 'La empresa está eliminada y no se puede modificar.',
   NAME_REQUIRED: 'El nombre es obligatorio.',
   LOGO_TOO_LARGE: 'El logo supera el máximo de 512 KB.',

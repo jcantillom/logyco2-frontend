@@ -117,7 +117,7 @@ Proyecto único `logyco2-frontend` (`projectType: application`, `prefix: app`, `
 
 ## 9. Entornos
 
-`src/environments/environment.ts` lo **genera** `scripts/generate-env.mjs` desde `.env` o el entorno (valida valores; sin valores por defecto en el código) y exporta `environment: AppConfig` con `apiBaseUrl` y `apiPrefix`. Variables: `APP_ENV` (`development`/`production`), `API_BASE_URL` (origen sin barra final; vacío solo en producción), `API_PREFIX`. Se inyecta como `APP_CONFIG` (`app.config.ts`). El frontend no debe contener secretos: solo URLs públicas.
+`src/environments/environment.ts` lo **genera** `scripts/generate-env.mjs` desde `.env` o el entorno (valida valores; sin valores por defecto en el código) y exporta `environment: AppConfig` con `apiBaseUrl` y `apiPrefix`. Variables: `APP_ENV` (`development`/`production`), `API_BASE_URL` (origen sin barra final; vacío solo en producción) y `API_PREFIX`. Se inyecta como `APP_CONFIG` (`app.config.ts`). El frontend no debe contener secretos: solo URLs públicas.
 
 ## 10. Editor
 

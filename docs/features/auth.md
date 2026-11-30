@@ -1,4 +1,4 @@
-# Feature `auth` (login, activación de cuenta y aceptación de invitación)
+# Feature `auth` (login, activación de cuenta, aceptación de invitación y recuperación de contraseña)
 
 Leyenda: [V] verificado leyendo el código de la feature; [?] no comprobado (depende de código fuera de `features/**`).
 
@@ -11,6 +11,7 @@ Archivos: `login.component.ts` (398 l., estilos + template inline), `login-succe
 - Destino tras login: lo decide `LandingPolicy.resolve(returnUrl)` (`core/auth/landing-policy.ts`): respeta `?returnUrl=` solo si es una ruta interna a la que la persona puede entrar; si no, un `SUPER_ADMIN` global va a `/plataforma/resumen`, quien tiene membresía a `/resumen` y quien no a `/acceso-pendiente`. [V]
 - Si el backend responde `USER_NOT_REGISTERED` (identidad válida sin usuario local) se redirige a `/aceptar-invitacion`. [V]
 - **Aceptar invitación** (`/aceptar-invitacion`): el usuario con token pero sin cuenta pega el código de invitación. Si el código empieza por `sa_` se trata como invitación de superadministrador (`SuperAdminsRepository.accept`); si no, como invitación de organización (`InvitationsRepository.accept`). Luego `AuthFacade.refreshUser()` y navegación a `/plataforma` (superadmin) o `/resumen`. La membresía normal queda PENDIENTE hasta aprobación de un admin. El código puede llegar prellenado desde el fragmento `#codigo=` de la URL o desde `sessionStorage` (clave `PENDING_INVITATION_KEY`, que guarda la activación de cuenta). [V]
+- **Recuperar contraseña** (`/recuperar-contrasena` y `/restablecer-contrasena`): públicas; el enlace «¿Olvidaste tu contraseña?» del login es un `routerLink` interno. Detalle en [password-recovery.md](password-recovery.md).
 - **Activar cuenta** (`/activar`): pública. La persona invitada abre el enlace del correo (el código viaja en el fragmento `#codigo=`, que se borra de la barra de direcciones), el backend valida el enlace (`checkActivation`), la persona elige su contraseña (8 a 128 caracteres, con confirmación) y el backend la fija en el directorio corporativo. Fases: `checking`, `blocked` (enlace expirado, ya usado, no aplicable o inválido), `form` y `done`; al terminar guarda el código en `sessionStorage` y lleva a `/login?returnUrl=/aceptar-invitacion`. [V]
 
 ## 2. Rutas (`app.routes.ts`) [V]
@@ -19,9 +20,11 @@ Archivos: `login.component.ts` (398 l., estilos + template inline), `login-succe
 |---|---|---|---|
 | `login` | `canActivate: [guestGuard]` (si ya hay sesión -> `LandingPolicy.home()`) | `loadComponent` lazy | `LoginComponent` |
 | `activar` | ninguno (pública) | lazy | `ActivateAccountComponent` |
+| `recuperar-contrasena` | ninguno (pública, también con sesión) | lazy | `ForgotPasswordComponent` |
+| `restablecer-contrasena` | ninguno (pública, también con sesión) | lazy | `ResetPasswordComponent` |
 | `aceptar-invitacion` | `canActivate: [tokenGuard]` (exige identidad válida, restaurada por la cookie; si no -> `/login`) | lazy | `AcceptInvitationComponent` |
 
-Las tres están fuera del `ShellComponent` (pantalla completa, sin sidebar). `authGuard` (en `core/guards/auth.guards.ts`) redirige a `/aceptar-invitacion` cuando hay identidad pero no usuario local y a `/login?returnUrl=` si no hay sesión. La sesión se restaura al arrancar (`SessionBootstrap`, cookie HttpOnly): recargar o abrir la URL en otra pestaña no devuelve al login mientras la cookie siga vigente.
+Todas están fuera del `ShellComponent` (pantalla completa, sin sidebar). `authGuard` (en `core/guards/auth.guards.ts`) redirige a `/aceptar-invitacion` cuando hay identidad pero no usuario local y a `/login?returnUrl=` si no hay sesión. La sesión se restaura al arrancar (`SessionBootstrap`, cookie HttpOnly): recargar o abrir la URL en otra pestaña no devuelve al login mientras la cookie siga vigente.
 
 ## 3. Árbol de componentes
 
@@ -59,6 +62,9 @@ La feature no define servicios propios; usa `AuthFacade`, `SessionStore`, `Landi
 | Aceptar invitación superadmin | `POST /platform/super-admins/invitations/accept` body `{ code }` | `HttpSuperAdminsRepository.accept` |
 | Validar enlace de activación | `POST /onboarding/activation/check` body `{ code }` | `HttpOnboardingRepository.checkActivation` (vía `OnboardingFacade`) |
 | Activar cuenta | `POST /onboarding/activation` body `{ code, password }` | `HttpOnboardingRepository.activate` (vía `OnboardingFacade`) |
+| Pedir enlace de recuperación | `POST /auth/password-reset/request` | `HttpPasswordResetRepository` (ver password-recovery.md) |
+| Validar enlace | `POST /auth/password-reset/validate` | ídem |
+| Cambiar la contraseña | `POST /auth/password-reset/confirm` (204) | ídem |
 
 ## 6. Permisos / roles
 Sin permisos: login es público (`guestGuard`), la activación es pública y la aceptación de invitación requiere sólo token (`tokenGuard`). El destino tras el login lo decide `LandingPolicy` (rol global `SUPER_ADMIN`, membresías).

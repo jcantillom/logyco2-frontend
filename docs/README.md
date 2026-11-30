@@ -21,7 +21,7 @@
 | Historial de cambios del desarrollo | [CHANGELOG-dev.md](CHANGELOG-dev.md) |
 | Bitácora de tareas de cambios grandes (specs, tareas, log) | `docs/tasks/` (un archivo por cambio grande) |
 
-Features documentadas: analytics-bi ([features/analitica-bi.md](features/analitica-bi.md)), auth (incluye `onboarding`), dashboard, emissions, emissions-analysis ([features/emissions-analysis.md](features/emissions-analysis.md)), fleet-ownership-scope ([features/fleet-ownership-scope.md](features/fleet-ownership-scope.md)), linked-consolidated ([features/linked-consolidated.md](features/linked-consolidated.md)), imports, intelligence, operaciones-logisticas, organizations, reduction-plan ([features/reduction-plan.md](features/reduction-plan.md); capas, facade, estado vacío, Resumen y Trayectoria), platform, settings, system, users, vehicles.
+Features documentadas: analytics-bi ([features/analitica-bi.md](features/analitica-bi.md)), auth (incluye `onboarding`), password-recovery ([features/password-recovery.md](features/password-recovery.md)), dashboard, emissions, emissions-analysis ([features/emissions-analysis.md](features/emissions-analysis.md)), fleet-ownership-scope ([features/fleet-ownership-scope.md](features/fleet-ownership-scope.md)), linked-consolidated ([features/linked-consolidated.md](features/linked-consolidated.md)), imports, intelligence, operaciones-logisticas, organizations, reduction-plan ([features/reduction-plan.md](features/reduction-plan.md); capas, facade, estado vacío, Resumen y Trayectoria), platform, settings, system, users, vehicles.
 
 ## Resumen de arquitectura
 
